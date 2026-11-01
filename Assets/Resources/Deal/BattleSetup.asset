@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae6935d04bb52e04b8ff01ab171513c6, type: 3}
+  m_Name: BattleSetup
+  m_EditorClassIdentifier: 
+  rules: {fileID: 11400000, guid: 124db8e38539b464c8141dbc89d642b7, type: 2}
+  artifact: {fileID: 11400000, guid: f0ff42b54a8baa34d9126828da0616dd, type: 2}
+  deck: {fileID: 11400000, guid: 92020ad06fbf4024480ad6698955a87a, type: 2}
+  pressurePool: {fileID: 11400000, guid: 9b9c6c45dd2971c43baf5aaa194f3485, type: 2}
+  customer: {fileID: 11400000, guid: 52ec4544ae004884bbfea7513563c385, type: 2}
+  cardChoices:
+  - {fileID: 11400000, guid: a11c0e5d8b3472f9c6a1d4e7f0b85920, type: 2}
+  - {fileID: 11400000, guid: b22d1f6e9c4583a0d7b2e5f8a1c96031, type: 2}
+  - {fileID: 11400000, guid: c33e207f0d5694b1e8c3f6a9b2d07142, type: 2}
+  - {fileID: 11400000, guid: d44f31801e67a5c2f9d407b0c3e18253, type: 2}
+  - {fileID: 11400000, guid: e55042912f78b6d30ae518c1d4f29364, type: 2}
+  - {fileID: 11400000, guid: 077264b3419ad8f52c073ae3f614b586, type: 2}
+  - {fileID: 11400000, guid: f66153a23089c7e41bf629d2e503a475, type: 2}
+  - {fileID: 11400000, guid: 188375c452abd9063d184bf40725c697, type: 2}
+  - {fileID: 11400000, guid: 08192a3b4c5d6e7f8091a2b3c4d5e6f7, type: 2}
+  buffGlossary:
+  - {fileID: 11400000, guid: 5e2b8a1c4d7049f6b3a0c7e5d8f14290, type: 2}
+  - {fileID: 11400000, guid: 6f3c9b2d5e8150a7c4b1d8f6e9a25301, type: 2}
+  - {fileID: 11400000, guid: 7a4d0c3e6f9261b8d5c2e9a7f0b36412, type: 2}
+  - {fileID: 11400000, guid: e6f708192a3b4c5d6e7f8091a2b3c4d5, type: 2}
+  - {fileID: 11400000, guid: f708192a3b4c5d6e7f8091a2b3c4d5e6, type: 2}
+  - {fileID: 11400000, guid: a45df213805df5d45a5f398e0e36dc30, type: 2}

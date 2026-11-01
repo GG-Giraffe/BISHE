@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c23d868dae411a46bd0291ea05d3c72, type: 3}
+  m_Name: "\u518D\u770B\u770B\u5457"
+  m_EditorClassIdentifier: 
+  displayName: "\u518D\u770B\u770B\u5457"
+  description: "\u63D0\u5347\u56DB\u70B9\u5174\u8DA3\uFF0C\u62BD\u4E00\u5F20\u724C"
+  patienceCost: 1
+  drawCount: 1
+  endDealEarly: 0
+  isPressureCard: 0
+  freeIfFirstThisTurn: 0
+  isStarter: 1
+  effects:
+  - effect: {fileID: 11400000, guid: 39b1535dadf80eb4f9d0a432453edd74, type: 2}
+    magnitude: 4
+    target: 0
+    buff: {fileID: 0}
+    stacks: 0
+    duration: 0
+    priceMode: 0

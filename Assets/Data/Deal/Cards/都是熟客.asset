@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c23d868dae411a46bd0291ea05d3c72, type: 3}
+  m_Name: "都是熟客"
+  m_EditorClassIdentifier: 
+  displayName: "都是熟客"
+  description: "施加\"心动\"效果两个回合"
+  patienceCost: 2
+  drawCount: 0
+  endDealEarly: 0
+  isPressureCard: 0
+  freeIfFirstThisTurn: 0
+  isStarter: 1
+  effects:
+  - effect: {fileID: 11400000, guid: f999d9f2665166e4397106ae4f73bd94, type: 2}
+    magnitude: 0
+    target: 1
+    buff: {fileID: 11400000, guid: 5e2b8a1c4d7049f6b3a0c7e5d8f14290, type: 2}
+    stacks: 1
+    duration: 2

@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c23d868dae411a46bd0291ea05d3c72, type: 3}
+  m_Name: "自慢"
+  m_EditorClassIdentifier: 
+  displayName: "自慢"
+  description: "增加1回合耐心，作为回合第一张牌时获得耐心加1"
+  patienceCost: 0
+  drawCount: 0
+  endDealEarly: 0
+  isPressureCard: 0
+  freeIfFirstThisTurn: 0
+  isStarter: 1
+  effects:
+  - effect: {fileID: 11400000, guid: 4f8a1c6e9b2d47a0c5e1f3a8b7d60419, type: 2}
+    magnitude: 1
+    target: 0
+    buff: {fileID: 0}
+    stacks: 1
+    duration: 1
+  - effect: {fileID: 11400000, guid: d5e6f708192a3b4c5d6e7f8091a2b3c4, type: 2}
+    magnitude: 1
+    target: 0
+    buff: {fileID: 0}
+    stacks: 1
+    duration: 1

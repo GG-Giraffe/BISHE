@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66bc941642730ef4886b417ec7877dcd, type: 3}
+  m_Name: "\u8001\u5BA2"
+  m_EditorClassIdentifier: 
+  displayName: "\u8001\u5BA2"
+  discountMinPercent: 110
+  discountMaxPercent: 120
+  intents:
+  - intentType: 0
+    value: 5
+    weight: 3
+    priceMode: 0
+    buff: {fileID: 0}
+    stacks: 1
+    duration: 1
+  - intentType: 1
+    value: 4
+    weight: 4
+    priceMode: 0
+    buff: {fileID: 0}
+    stacks: 1
+    duration: 1
+  - intentType: 3
+    value: 8
+    weight: 2
+    priceMode: 0
+    buff: {fileID: 0}
+    stacks: 1
+    duration: 1
+  - intentType: 2
+    value: 1
+    weight: 1
+    priceMode: 0
+    buff: {fileID: 11400000, guid: a45df213805df5d45a5f398e0e36dc30, type: 2}
+    stacks: 1
+    duration: 2
+  stages:
+  - stageName: "\u770B\u4E0A\u773C"
+    interestRequired: 15
+    priceIncreasePercent: 10
+  - stageName: "\u7231\u4E0D\u91CA\u624B"
+    interestRequired: 30
+    priceIncreasePercent: 20
+  - stageName: "\u975E\u8981\u4E0D\u53EF"
+    interestRequired: 50
+    priceIncreasePercent: 30

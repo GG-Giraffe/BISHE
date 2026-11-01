@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6c23d868dae411a46bd0291ea05d3c72, type: 3}
+  m_Name: "都是好货"
+  m_EditorClassIdentifier: 
+  displayName: "都是好货"
+  description: "提升8点兴趣"
+  patienceCost: 1
+  drawCount: 0
+  endDealEarly: 0
+  isPressureCard: 0
+  freeIfFirstThisTurn: 0
+  isStarter: 1
+  effects:
+  - effect: {fileID: 11400000, guid: 39b1535dadf80eb4f9d0a432453edd74, type: 2}
+    magnitude: 8
+    target: 0
+    buff: {fileID: 0}
+    stacks: 1
+    duration: 1
