@@ -367,13 +367,13 @@ namespace DealGame
                     if (intent.priceMode == PriceChangeMode.Percent)
                     {
                         SetLivePrice(PriceMath.ApplyDelta(State.CurrentPrice, -intent.value));
-                        log.Add("降价 " + intent.value + "%，心理预期 " + State.PsychePrice);
+                        log.Add("降价 " + intent.value + "%");
                     }
                     else
                     {
                         int cut = intent.value < 0 ? 0 : intent.value;
                         SetLivePrice(State.CurrentPrice - cut);
-                        log.Add("降价 " + cut + "，心理预期 " + State.PsychePrice);
+                        log.Add("降价 " + cut);
                     }
                     break;
                 case IntentType.ApplyBuff:
@@ -608,12 +608,12 @@ namespace DealGame
             if (binding.priceMode == PriceChangeMode.Flat)
             {
                 SetLivePrice(State.CurrentPrice - magnitude);
-                log.Add("降价 " + magnitude + "，心理预期 " + State.PsychePrice);
+                log.Add("降价 " + magnitude);
                 return;
             }
 
             SetLivePrice(PriceMath.ApplyDelta(State.CurrentPrice, -magnitude));
-            log.Add("降价 " + magnitude + "%，心理预期 " + State.PsychePrice);
+            log.Add("降价 " + magnitude + "%");
         }
 
         void GainPatience(int amount)
@@ -809,7 +809,7 @@ namespace DealGame
 
                     State.StageTriggered[i] = true;
                     SetLivePrice(PriceMath.ApplyDelta(State.CurrentPrice, stage.priceIncreasePercent));
-                    log.Add("进入「" + stage.stageName + "」，心理预期 " + State.PsychePrice);
+                    log.Add("进入「" + stage.stageName + "」");
                     Fire(BuffTrigger.OnStageReached, null);
                     stagesDirty = true;
                     break;

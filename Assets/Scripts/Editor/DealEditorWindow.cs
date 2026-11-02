@@ -40,7 +40,7 @@ namespace DealGame.EditorTools
 
         void OnGUI()
         {
-            EditorGUILayout.HelpBox("试打直接进入 Play，读取 Assets/Resources/Deal/BattleSetup。开局先组牌，每种最多 4 张，一共最多 20 张，再选加价百分比。对局里点击牌放大，把牌拖到上方区域打出。", MessageType.Info);
+            EditorGUILayout.HelpBox("试打直接进入 Play，读取 Assets/Resources/Deal/BattleSetup。开局先组牌，每种最多 4 张，一共最多 20 张，然后开始交易。对局里点击牌放大，把牌拖到上方区域打出。", MessageType.Info);
             EditorGUILayout.BeginHorizontal();
             for (int i = 0; i < PageNames.Length; i++)
             {

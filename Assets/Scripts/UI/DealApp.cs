@@ -32,19 +32,12 @@ namespace DealGame
         readonly System.Random random = new System.Random();
 
         GameObject draftRoot;
-        GameObject markupRoot;
         GameObject battleRoot;
         GameObject zoomRoot;
         GameObject pileRoot;
         GameObject glossaryRoot;
         GameObject resultRoot;
 
-        Text markupTitle;
-        Text markupBody;
-        Text markupCost;
-        Text markupPreview;
-        Text markupHint;
-        Button confirmButton;
         Button draftNextButton;
         Text draftTitle;
         Text draftHint;
@@ -55,12 +48,6 @@ namespace DealGame
         readonly List<Text> draftCountLabels = new List<Text>();
         readonly List<Button> draftMinusButtons = new List<Button>();
         readonly List<Button> draftPlusButtons = new List<Button>();
-        RectTransform markupChoices;
-        readonly List<MarkupButton> markupButtons = new List<MarkupButton>();
-        int selectedMarkup = int.MinValue;
-        int previewPsyche;
-        bool hasPreview;
-
         Text artifactText;
         Text customerText;
         Text intentText;
@@ -72,12 +59,6 @@ namespace DealGame
         RectTransform interestStarRow;
         readonly List<bool> stageLights = new List<bool>();
         RectTransform customerBuffRow;
-        Text priceCaptionText;
-        Text priceText;
-        Text costBarText;
-        Text listBarText;
-        RectTransform priceFill;
-        RectTransform costMark;
         Text logText;
         Text playerStatsText;
         RectTransform playerBuffRow;
@@ -117,13 +98,7 @@ namespace DealGame
         Text resultTitle;
         Text resultBody;
         Text resultDelta;
-
-        struct MarkupButton
-        {
-            public int Percent;
-            public Image Image;
-            public Text Label;
-        }
+        RectTransform zoomCardFrame;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Launch()
@@ -179,7 +154,6 @@ namespace DealGame
             HideBuffTip();
             engine = null;
             draftRoot.SetActive(true);
-            markupRoot.SetActive(false);
             battleRoot.SetActive(false);
             zoomRoot.SetActive(false);
             pileRoot.SetActive(false);
@@ -311,109 +285,22 @@ namespace DealGame
             return cards;
         }
 
-        void ShowMarkup()
+        void StartDeal()
         {
             HideBuffTip();
-            engine = null;
-            hasPreview = false;
-            selectedMarkup = int.MinValue;
-            draftRoot.SetActive(false);
-            markupRoot.SetActive(true);
-            battleRoot.SetActive(false);
-            zoomRoot.SetActive(false);
-            pileRoot.SetActive(false);
-            glossaryRoot.SetActive(false);
-            resultRoot.SetActive(false);
-            var artifact = setup != null ? setup.artifact : null;
-            markupTitle.text = artifact != null && !string.IsNullOrEmpty(artifact.displayName)
-                ? artifact.displayName
-                : "未设置文玩";
-            markupBody.text = artifact != null ? artifact.description : "在内容编辑器的文玩页填写介绍。";
-            int cost = artifact != null ? artifact.costPrice : 0;
-            markupCost.text = "成本价  " + cost;
-            markupHint.text = ownedGraph != null
-                ? "正在使用内置示例。菜单「文玩交易 / 生成示例资产」之后，修改会在下次试打生效。"
-                : "牌库 " + DraftTotal() + " 张。先选择加价百分比。";
-            RebuildMarkupChoices();
-            RefreshMarkup();
-        }
-
-        void RebuildMarkupChoices()
-        {
-            for (int i = markupChoices.childCount - 1; i >= 0; i--)
-                DestroyImmediate(markupChoices.GetChild(i).gameObject);
-            markupButtons.Clear();
-
-            var percents = setup != null && setup.rules != null ? setup.rules.markupPercents : null;
-            if (percents == null || percents.Count == 0)
-                percents = new List<int> { 50 };
-
-            for (int i = 0; i < percents.Count; i++)
+            if (setup == null || setup.rules == null)
             {
-                int percent = percents[i];
-                var button = MakeButton(markupChoices, "+" + percent + "%", Panel, Paper, 28, () => SelectMarkup(percent));
-                var layout = button.gameObject.AddComponent<LayoutElement>();
-                layout.preferredWidth = 220f;
-                layout.preferredHeight = 72f;
-                markupButtons.Add(new MarkupButton
-                {
-                    Percent = percent,
-                    Image = button.GetComponent<Image>(),
-                    Label = button.GetComponentInChildren<Text>(),
-                });
-            }
-        }
-
-        void SelectMarkup(int percent)
-        {
-            selectedMarkup = percent;
-            int cost = setup.artifact != null ? setup.artifact.costPrice : 0;
-            var customer = setup.customer;
-            int min = customer != null ? customer.discountMinPercent : 40;
-            int max = customer != null ? customer.discountMaxPercent : 70;
-            previewPsyche = PriceMath.Psyche(cost, min, max, random);
-            hasPreview = true;
-            RefreshMarkup();
-        }
-
-        void RefreshMarkup()
-        {
-            for (int i = 0; i < markupButtons.Count; i++)
-            {
-                bool on = hasPreview && markupButtons[i].Percent == selectedMarkup;
-                markupButtons[i].Image.color = on ? Cinnabar : Panel;
-            }
-
-            confirmButton.interactable = hasPreview;
-            if (!hasPreview)
-            {
-                markupPreview.text = "选择一个加价百分比后，这里显示标价和心理价。";
-                return;
-            }
-
-            int cost = setup.artifact != null ? setup.artifact.costPrice : 0;
-            int list = PriceMath.List(cost, selectedMarkup);
-            string below = previewPsyche < cost ? "（低于成本价）" : string.Empty;
-            markupPreview.text = "加价  +" + selectedMarkup + "%\n标价  " + list + "\n心理预期  " + previewPsyche + below;
-        }
-
-        void ConfirmDeal()
-        {
-            if (!hasPreview || setup == null || setup.rules == null)
-            {
-                markupPreview.text = "对局配置缺少全局规则。";
+                if (draftHint != null)
+                    draftHint.text = "对局配置缺少全局规则。";
                 return;
             }
 
             if (DraftTotal() <= 0)
-            {
-                markupPreview.text = "牌库还是空的。返回改牌，至少放 1 张。";
                 return;
-            }
             engine = new BattleEngine(setup, random);
             engine.SetChosenDeck(ChosenCards());
-            string log = engine.Begin(selectedMarkup, previewPsyche);
-            markupRoot.SetActive(false);
+            string log = engine.Begin(0, -1);
+            draftRoot.SetActive(false);
             battleRoot.SetActive(true);
             SetLog(string.IsNullOrEmpty(log) ? "交易开始。" : log);
             RefreshBattle();
@@ -433,7 +320,6 @@ namespace DealGame
             customerStatsText.text = "护盾 " + state.CustomerShield;
             RefreshInterest();
             RebuildStatusRow(customerBuffRow, BuffTarget.Customer);
-            RefreshPriceBar(state);
             playerStatsText.text = "剩余耐心 " + state.Patience
                 + "      护盾 " + state.PlayerShield
                 + "      压力 " + state.Pressure;
@@ -513,32 +399,6 @@ namespace DealGame
                 rect.sizeDelta = new Vector2(30f, 32f);
                 rect.anchoredPosition = new Vector2(i * 36f, 0f);
             }
-        }
-
-        void RefreshPriceBar(BattleState state)
-        {
-            int list = state.ListPrice;
-            int cost = state.CostPrice;
-            int psyche = state.PsychePrice;
-            float span = list <= 0 ? 1f : list;
-            float fill = psyche <= 0 ? 0f : psyche / span;
-            if (fill > 1f)
-                fill = 1f;
-            float mark = cost <= 0 ? 0f : cost / span;
-            if (mark > 1f)
-                mark = 1f;
-
-            priceText.text = psyche.ToString();
-            costBarText.text = "成本 " + cost;
-            listBarText.text = "标价 " + list;
-            priceFill.anchorMin = Vector2.zero;
-            priceFill.anchorMax = new Vector2(fill, 1f);
-            priceFill.offsetMin = Vector2.zero;
-            priceFill.offsetMax = Vector2.zero;
-            priceFill.GetComponent<Image>().color = psyche < cost ? new Color(0.55f, 0.42f, 0.24f, 1f) : Gold;
-            costMark.anchorMin = new Vector2(mark, 0f);
-            costMark.anchorMax = new Vector2(mark, 1f);
-            costMark.anchoredPosition = Vector2.zero;
         }
 
         void RebuildHand()
@@ -669,37 +529,61 @@ namespace DealGame
             buffTipRect.sizeDelta = new Vector2(440f, 52f + bodyHeight + 18f);
             buffTipRoot.transform.SetAsLastSibling();
 
+            bool onCard = zoomCardFrame != null && (source == zoomCardFrame || source.IsChildOf(zoomCardFrame));
+            PlaceBuffTip(onCard ? zoomCardFrame : source, onCard);
+        }
+
+        void PlaceBuffTip(RectTransform anchor, bool besideCard)
+        {
             var corners = new Vector3[4];
-            source.GetWorldCorners(corners);
+            anchor.GetWorldCorners(corners);
+            Vector3 right = (corners[2] + corners[3]) * 0.5f;
+            Vector3 left = (corners[0] + corners[1]) * 0.5f;
             Vector3 top = (corners[1] + corners[2]) * 0.5f;
-            Vector3 bottom = (corners[0] + corners[3]) * 0.5f;
             float scale = uiRoot.lossyScale.y;
             if (scale < 0.01f)
                 scale = 0.01f;
-            float gap = 8f * scale;
+            float gap = 18f * scale;
+            float width = buffTipRect.sizeDelta.x;
             float height = buffTipRect.sizeDelta.y;
-            buffTipRect.pivot = new Vector2(0.5f, 0f);
-            buffTipRect.position = top + new Vector3(0f, gap, 0f);
-            Vector2 screen = RectTransformUtility.WorldToScreenPoint(null, buffTipRect.position);
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(uiRoot, screen, null, out Vector2 local);
             Rect area = uiRoot.rect;
-            if (local.y + height > area.yMax - 12f)
+
+            if (besideCard)
             {
-                buffTipRect.pivot = new Vector2(0.5f, 1f);
-                buffTipRect.position = bottom - new Vector3(0f, gap, 0f);
-                screen = RectTransformUtility.WorldToScreenPoint(null, buffTipRect.position);
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(uiRoot, screen, null, out local);
+                buffTipRect.pivot = new Vector2(0f, 0.5f);
+                buffTipRect.position = right + new Vector3(gap, 0f, 0f);
+                Vector2 screen = RectTransformUtility.WorldToScreenPoint(null, buffTipRect.position);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(uiRoot, screen, null, out Vector2 local);
+                if (local.x + width > area.xMax - 12f)
+                {
+                    buffTipRect.pivot = new Vector2(1f, 0.5f);
+                    buffTipRect.position = left - new Vector3(gap, 0f, 0f);
+                    screen = RectTransformUtility.WorldToScreenPoint(null, buffTipRect.position);
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(uiRoot, screen, null, out local);
+                }
+
+                float halfH = height * 0.5f;
+                local.y = Mathf.Clamp(local.y, area.yMin + halfH + 12f, area.yMax - halfH - 12f);
+                if (buffTipRect.pivot.x < 0.5f)
+                    local.x = Mathf.Clamp(local.x, area.xMin + 12f, area.xMax - width - 12f);
+                else
+                    local.x = Mathf.Clamp(local.x, area.xMin + width + 12f, area.xMax - 12f);
+                buffTipRect.anchorMin = new Vector2(0.5f, 0.5f);
+                buffTipRect.anchorMax = new Vector2(0.5f, 0.5f);
+                buffTipRect.anchoredPosition = local;
+                return;
             }
 
-            float half = buffTipRect.sizeDelta.x * 0.5f;
-            local.x = Mathf.Clamp(local.x, area.xMin + half + 12f, area.xMax - half - 12f);
-            if (buffTipRect.pivot.y < 0.5f)
-                local.y = Mathf.Clamp(local.y, area.yMin + 12f, area.yMax - height - 12f);
-            else
-                local.y = Mathf.Clamp(local.y, area.yMin + height + 12f, area.yMax - 12f);
+            buffTipRect.pivot = new Vector2(0.5f, 0f);
+            buffTipRect.position = top + new Vector3(0f, gap, 0f);
+            Vector2 above = RectTransformUtility.WorldToScreenPoint(null, buffTipRect.position);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(uiRoot, above, null, out Vector2 spot);
+            float half = width * 0.5f;
+            spot.x = Mathf.Clamp(spot.x, area.xMin + half + 12f, area.xMax - half - 12f);
+            spot.y = Mathf.Clamp(spot.y, area.yMin + 12f, area.yMax - height - 12f);
             buffTipRect.anchorMin = new Vector2(0.5f, 0.5f);
             buffTipRect.anchorMax = new Vector2(0.5f, 0.5f);
-            buffTipRect.anchoredPosition = local;
+            buffTipRect.anchoredPosition = spot;
         }
 
         public void HideBuffTip()
@@ -1337,11 +1221,8 @@ namespace DealGame
             var state = engine.State;
             resultTitle.text = state.EndReason;
             resultBody.text = "成本价  " + state.CostPrice
-                + "\n标价  " + state.ListPrice
-                + "\n心理预期  " + state.PsychePrice;
-            int delta = state.CurrentPrice - state.CostPrice;
-            string sign = delta > 0 ? "+" : string.Empty;
-            resultDelta.text = "与成本价相差  " + sign + delta;
+                + "\n标价  " + state.ListPrice;
+            resultDelta.text = string.Empty;
             resultRoot.SetActive(true);
         }
 
@@ -1378,7 +1259,6 @@ namespace DealGame
             background.GetComponent<Image>().raycastTarget = false;
 
             draftRoot = BuildDraft(root);
-            markupRoot = BuildMarkup(root);
             battleRoot = BuildBattle(root);
             zoomRoot = BuildZoom(root);
             pileRoot = BuildPile(root);
@@ -1441,49 +1321,8 @@ namespace DealGame
 
             draftCountText = Label(host, 28, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             Place(draftCountText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-180f, 36f), new Vector2(280f, 64f));
-            draftNextButton = MakeButton(host, "去选加价", Gold, Ink, 28, ShowMarkup);
+            draftNextButton = MakeButton(host, "开始交易", Gold, Ink, 28, StartDeal);
             Place(draftNextButton.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(180f, 36f), new Vector2(280f, 64f));
-            return panel.gameObject;
-        }
-
-        GameObject BuildMarkup(RectTransform root)
-        {
-            var panel = PanelOf(root, "Markup", InkBg);
-            Stretch(panel, 0f, 0f, 0f, 0f);
-            var host = panel.transform;
-
-            markupTitle = Label(host, 64, Paper, TextAnchor.UpperCenter, FontStyle.Bold);
-            Place(markupTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(1200f, 90f));
-
-            markupBody = Label(host, 26, Muted, TextAnchor.UpperCenter, FontStyle.Normal);
-            Place(markupBody.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -180f), new Vector2(1100f, 140f));
-
-            markupCost = Label(host, 32, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Place(markupCost.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -340f), new Vector2(800f, 50f));
-
-            var choiceGo = new GameObject("Choices", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
-            choiceGo.transform.SetParent(host, false);
-            markupChoices = choiceGo.GetComponent<RectTransform>();
-            Place(markupChoices, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -430f), new Vector2(1200f, 80f));
-            var row = choiceGo.GetComponent<HorizontalLayoutGroup>();
-            row.childAlignment = TextAnchor.MiddleCenter;
-            row.spacing = 18f;
-            row.childControlWidth = false;
-            row.childControlHeight = false;
-            row.childForceExpandWidth = false;
-            row.childForceExpandHeight = false;
-            choiceGo.GetComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            markupPreview = Label(host, 30, Paper, TextAnchor.UpperCenter, FontStyle.Normal);
-            Place(markupPreview.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -560f), new Vector2(800f, 160f));
-
-            var back = MakeButton(host, "返回改牌", Panel, Paper, 26, ShowDraft);
-            Place(back.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-190f, -760f), new Vector2(240f, 76f));
-            confirmButton = MakeButton(host, "开始交易", Gold, Ink, 30, ConfirmDeal);
-            Place(confirmButton.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(190f, -760f), new Vector2(320f, 76f));
-
-            markupHint = Label(host, 20, Muted, TextAnchor.LowerCenter, FontStyle.Normal);
-            Place(markupHint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(1400f, 40f));
             return panel.gameObject;
         }
 
@@ -1508,32 +1347,6 @@ namespace DealGame
             BuildInterestBar(host);
             customerBuffRow = CreateBuffRow(host);
             Place(customerBuffRow, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -312f), new Vector2(1000f, 30f));
-
-            priceCaptionText = Label(host, 22, Muted, TextAnchor.MiddleLeft, FontStyle.Normal);
-            priceCaptionText.text = "心理预期";
-            Place(priceCaptionText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-520f, -28f), new Vector2(160f, 36f));
-            priceText = Label(host, 36, Gold, TextAnchor.MiddleRight, FontStyle.Bold);
-            Place(priceText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-48f, -28f), new Vector2(280f, 40f));
-
-            var track = PanelOf(host, "PriceTrack", new Color(0.08f, 0.06f, 0.05f, 1f));
-            Place(track, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-48f, -78f), new Vector2(520f, 32f));
-            var fill = PanelOf(track, "PriceFill", Gold);
-            priceFill = fill;
-            Stretch(priceFill, 0f, 0f, 0f, 0f);
-            priceFill.GetComponent<Image>().raycastTarget = false;
-            var mark = PanelOf(track, "CostMark", Paper);
-            costMark = mark;
-            costMark.anchorMin = new Vector2(0.5f, 0f);
-            costMark.anchorMax = new Vector2(0.5f, 1f);
-            costMark.pivot = new Vector2(0.5f, 0.5f);
-            costMark.sizeDelta = new Vector2(4f, 14f);
-            costMark.anchoredPosition = Vector2.zero;
-            mark.GetComponent<Image>().raycastTarget = false;
-
-            costBarText = Label(host, 20, Muted, TextAnchor.UpperLeft, FontStyle.Normal);
-            Place(costBarText.rectTransform, new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(-568f, -114f), new Vector2(240f, 28f));
-            listBarText = Label(host, 20, Muted, TextAnchor.UpperRight, FontStyle.Normal);
-            Place(listBarText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-48f, -114f), new Vector2(240f, 28f));
 
             logText = Label(host, 22, Paper, TextAnchor.UpperLeft, FontStyle.Normal);
             Place(logText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -348f), new Vector2(1400f, 72f));
@@ -1591,6 +1404,7 @@ namespace DealGame
             dim.GetComponentInChildren<Text>().text = string.Empty;
 
             var frame = PanelOf(panel.transform, "Frame", Gold);
+            zoomCardFrame = frame;
             Place(frame, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(576f, 716f));
             var card = PanelOf(frame, "Card", Paper);
             zoomCardImage = card.GetComponent<Image>();
