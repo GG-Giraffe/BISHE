@@ -13,7 +13,7 @@ namespace DealGame
         public CustomerDefinition customer;
         [Tooltip("开局可以放进牌库的牌。压力牌不要放在这里。")]
         public List<CardDefinition> cardChoices = new List<CardDefinition>();
-        [Tooltip("对战左上角「效果说明」里显示的持续效果。说明文字用各自 Buff 上的描述。")]
+        [Tooltip("用来认出牌面和悬停说明里的持续效果。说明文字用各自 Buff 上的描述。")]
         public List<BuffDefinition> buffGlossary = new List<BuffDefinition>();
     }
 }

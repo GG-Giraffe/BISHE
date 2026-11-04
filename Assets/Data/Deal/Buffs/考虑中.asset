@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: "考虑中"
   m_EditorClassIdentifier: 
   displayName: "考虑中"
-  description: "客人的兴趣上限降低40%"
+  description: "顾客每阶段上升需要的兴趣值下降40%"
   defaultTarget: 1
   stackMode: 0
   defaultDuration: 2

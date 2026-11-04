@@ -13,7 +13,8 @@ namespace DealGame
         public int handLimit;
         public int endTurnPatienceBase = 1;
         public int endTurnPatienceIncrease = 1;
-        [Range(0f, 1f)] public float pressureChancePerPoint = 0.12f;
+        [Tooltip("每有 1 点压力，抽牌时抽到压力牌的几率提高这个比例。0.1 表示 10%。")]
+        [Range(0f, 1f)] public float pressureChancePerPoint = 0.1f;
         [Range(0f, 1f)] public float pressureChanceCap = 0.55f;
         public List<int> markupPercents = new List<int> { 30, 60, 100 };
         [Tooltip("开局组牌时，每种牌最多放几张。0 按 4 张算。")]

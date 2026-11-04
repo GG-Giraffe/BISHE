@@ -20,10 +20,13 @@ namespace DealGame
         static readonly Color BuffBlue = new Color(0.16f, 0.40f, 0.82f, 1f);
         static readonly Color BuffBlueOnDark = new Color(0.55f, 0.76f, 1f, 1f);
         static readonly Color PressurePaper = new Color(0.62f, 0.62f, 0.64f, 1f);
-        const float HandCardWidth = 300f;
-        const float HandCardHeight = 420f;
+        const float HandCardWidth = 270f;
+        const float HandCardHeight = 378f;
         const float HandCardGap = 20f;
         const float HandBottom = 20f;
+        const string ShieldKeywordBody = "抵御与其数值相等的压力，护盾降至0时移除，玩家回合开始时玩家护盾清零。";
+        const string CustomerShieldNoteBody = "护盾会抵御与其数值相等的兴趣值，护盾降至0时移除，顾客回合开始时顾客护盾清零。";
+        const string PressureNoteBody = "每有 1 点压力，抽牌时抽到压力牌的几率提高 10%。";
 
         Font font;
         BattleSetup setup;
@@ -35,7 +38,6 @@ namespace DealGame
         GameObject battleRoot;
         GameObject zoomRoot;
         GameObject pileRoot;
-        GameObject glossaryRoot;
         GameObject resultRoot;
 
         Button draftNextButton;
@@ -49,18 +51,29 @@ namespace DealGame
         readonly List<Button> draftMinusButtons = new List<Button>();
         readonly List<Button> draftPlusButtons = new List<Button>();
         Text artifactText;
+        Text priceText;
+        RectTransform priceRise;
+        Text priceRiseText;
         Text customerText;
-        Text intentText;
-        Text customerStatsText;
+        RectTransform intentTerms;
+        Text customerShieldText;
+        RectTransform customerShieldHit;
         Text interestStageText;
         Text interestNextText;
         RectTransform interestFill;
         Text interestRatioText;
+        RectTransform interestMarkup;
+        Text interestMarkupText;
         RectTransform interestStarRow;
         readonly List<bool> stageLights = new List<bool>();
         RectTransform customerBuffRow;
-        Text logText;
-        Text playerStatsText;
+        Text patienceText;
+        Text shieldText;
+        Text pressureText;
+        RectTransform patienceHit;
+        RectTransform shieldHit;
+        RectTransform pressureHit;
+        BuffDefinition shieldKeyword;
         RectTransform playerBuffRow;
         Text endTurnLabel;
         Button endTurnButton;
@@ -79,6 +92,7 @@ namespace DealGame
         Image zoomCardImage;
         Text zoomTitle;
         RectTransform zoomTermRoot;
+        RectTransform zoomKeywordRoot;
         Text zoomCost;
         Text zoomHint;
         int zoomIndex = -1;
@@ -93,12 +107,14 @@ namespace DealGame
         Text pileDetail;
         RectTransform pileContent;
         bool pileIsDiscard;
-        RectTransform glossaryContent;
 
         Text resultTitle;
         Text resultBody;
         Text resultDelta;
         RectTransform zoomCardFrame;
+        RectTransform hoverCard;
+        bool cardDragging;
+        bool handScrolling;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Launch()
@@ -119,6 +135,9 @@ namespace DealGame
             }
 
             font = LoadFont();
+            shieldKeyword = ScriptableObject.CreateInstance<BuffDefinition>();
+            shieldKeyword.displayName = "护盾";
+            shieldKeyword.description = ShieldKeywordBody;
             Build();
             ShowDraft();
         }
@@ -127,6 +146,26 @@ namespace DealGame
         {
             if (Input.GetKeyDown(KeyCode.Escape))
                 QuitGame();
+            TrackCardHover();
+        }
+
+        void TrackCardHover()
+        {
+            if (cardDragging || hoverCard == null || zoomRoot == null || !zoomRoot.activeSelf)
+                return;
+            Vector2 pos = Input.mousePosition;
+            if (HandCardAt(pos) != null)
+                return;
+            if (ScreenContains(zoomCardFrame, pos))
+                return;
+            if (zoomKeywordRoot != null && zoomKeywordRoot.gameObject.activeSelf && ScreenContains(zoomKeywordRoot, pos))
+                return;
+            EndCardHover();
+        }
+
+        static bool ScreenContains(RectTransform rect, Vector2 screen)
+        {
+            return rect != null && RectTransformUtility.RectangleContainsScreenPoint(rect, screen, null);
         }
 
         static void QuitGame()
@@ -140,6 +179,8 @@ namespace DealGame
 
         void OnDestroy()
         {
+            if (shieldKeyword != null)
+                Destroy(shieldKeyword);
             if (ownedGraph == null)
                 return;
             for (int i = 0; i < ownedGraph.Assets.Count; i++)
@@ -157,7 +198,6 @@ namespace DealGame
             battleRoot.SetActive(false);
             zoomRoot.SetActive(false);
             pileRoot.SetActive(false);
-            glossaryRoot.SetActive(false);
             resultRoot.SetActive(false);
             if (draftCards.Count == 0)
                 RebuildDraft();
@@ -299,10 +339,9 @@ namespace DealGame
                 return;
             engine = new BattleEngine(setup, random);
             engine.SetChosenDeck(ChosenCards());
-            string log = engine.Begin(0, -1);
+            engine.Begin(0, -1);
             draftRoot.SetActive(false);
             battleRoot.SetActive(true);
-            SetLog(string.IsNullOrEmpty(log) ? "交易开始。" : log);
             RefreshBattle();
         }
 
@@ -315,14 +354,13 @@ namespace DealGame
             var artifact = setup.artifact;
             var customer = setup.customer;
             artifactText.text = artifact != null ? artifact.displayName : "文玩";
+            RefreshPrice(state);
             customerText.text = customer != null ? customer.displayName : "顾客";
-            intentText.text = "意图：" + engine.IntentText;
-            customerStatsText.text = "护盾 " + state.CustomerShield;
+            FillTermText(intentTerms, "意图：" + engine.IntentText, 900f, 28, Gold, null, default, true, true);
+            RefreshCustomerShield(state);
             RefreshInterest();
             RebuildStatusRow(customerBuffRow, BuffTarget.Customer);
-            playerStatsText.text = "剩余耐心 " + state.Patience
-                + "      护盾 " + state.PlayerShield
-                + "      压力 " + state.Pressure;
+            RefreshPlayerStats();
             RebuildStatusRow(playerBuffRow, BuffTarget.Player);
             endTurnLabel.text = "结束回合  -" + engine.EndTurnCost;
             deckCountText.text = "牌库\n" + state.Draw.Count;
@@ -339,26 +377,41 @@ namespace DealGame
 
         void BuildInterestBar(Transform host)
         {
-            interestStageText = Label(host, 22, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Place(interestStageText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -204f), new Vector2(210f, 28f));
-            interestNextText = Label(host, 18, Muted, TextAnchor.MiddleLeft, FontStyle.Normal);
-            Place(interestNextText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -234f), new Vector2(210f, 24f));
+            var block = PanelOf(host, "InterestBlock", new Color(0.30f, 0.21f, 0.13f, 1f));
+            Place(block, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(32f, -204f), new Vector2(840f, 100f));
+            BindNote(block, "兴趣", "提高顾客兴趣来填满兴趣值栏，以提高文玩售价。");
 
-            var track = PanelOf(host, "InterestTrack", new Color(0.08f, 0.06f, 0.05f, 1f));
-            Place(track, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(268f, -206f), new Vector2(420f, 28f));
+            interestStageText = Label(block, 22, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Place(interestStageText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -10f), new Vector2(210f, 28f));
+            interestNextText = Label(block, 18, Muted, TextAnchor.MiddleLeft, FontStyle.Normal);
+            Place(interestNextText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -40f), new Vector2(210f, 24f));
+
+            var track = PanelOf(block, "InterestTrack", new Color(0.08f, 0.06f, 0.05f, 1f));
+            Place(track, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(236f, -12f), new Vector2(360f, 28f));
             track.GetComponent<Image>().raycastTarget = false;
             var fill = PanelOf(track, "InterestFill", Gold);
             interestFill = fill;
             Stretch(interestFill, 0f, 0f, 0f, 0f);
             interestFill.GetComponent<Image>().raycastTarget = false;
 
-            interestRatioText = Label(host, 22, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Place(interestRatioText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(700f, -206f), new Vector2(140f, 28f));
+            interestRatioText = Label(block, 22, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Place(interestRatioText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(608f, -12f), new Vector2(96f, 28f));
+
+            var bright = new Color(1f, 0.86f, 0.35f, 1f);
+            interestMarkup = PanelOf(block, "StageMarkup", bright);
+            Place(interestMarkup, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(712f, -8f), new Vector2(112f, 36f));
+            interestMarkup.GetComponent<Image>().raycastTarget = false;
+            var markupInner = PanelOf(interestMarkup, "Inner", new Color(0.16f, 0.09f, 0.03f, 1f));
+            Stretch(markupInner, 3f, 3f, 3f, 3f);
+            markupInner.GetComponent<Image>().raycastTarget = false;
+            interestMarkupText = Label(markupInner, 22, bright, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Stretch(interestMarkupText.rectTransform, 4f, 4f, 0f, 0f);
+            interestMarkup.gameObject.SetActive(false);
 
             var stars = new GameObject("InterestStars", typeof(RectTransform));
-            stars.transform.SetParent(host, false);
+            stars.transform.SetParent(block, false);
             interestStarRow = stars.GetComponent<RectTransform>();
-            Place(interestStarRow, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(268f, -242f), new Vector2(420f, 34f));
+            Place(interestStarRow, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(236f, -48f), new Vector2(420f, 34f));
         }
 
         void RefreshInterest()
@@ -383,11 +436,15 @@ namespace DealGame
             interestFill.offsetMin = Vector2.zero;
             interestFill.offsetMax = Vector2.zero;
             interestRatioText.text = cap > 0 ? current + "/" + cap : current.ToString();
+            bool showMarkup = view.HasStageMarkup;
+            interestMarkup.gameObject.SetActive(showMarkup);
+            if (showMarkup)
+                interestMarkupText.text = FormatStageMarkup(view.StageMarkup);
 
             engine.CopyStageLights(stageLights);
             for (int i = interestStarRow.childCount - 1; i >= 0; i--)
                 DestroyImmediate(interestStarRow.GetChild(i).gameObject);
-            var dim = new Color(0.32f, 0.25f, 0.20f, 1f);
+            var dim = new Color(0.55f, 0.42f, 0.30f, 1f);
             for (int i = 0; i < stageLights.Count; i++)
             {
                 var star = Label(interestStarRow, 28, stageLights[i] ? Gold : dim, TextAnchor.MiddleCenter, FontStyle.Normal);
@@ -401,8 +458,54 @@ namespace DealGame
             }
         }
 
+        void RefreshCustomerShield(BattleState state)
+        {
+            if (customerShieldHit == null || state == null)
+                return;
+            bool show = state.CustomerShield > 0;
+            customerShieldHit.gameObject.SetActive(show);
+            if (!show)
+                return;
+            customerShieldText.text = "护盾 " + state.CustomerShield;
+            float width = Mathf.Max(48f, MeasureText(customerShieldText.text, 22, FontStyle.Bold) + 28f);
+            customerShieldHit.sizeDelta = new Vector2(width, customerShieldHit.sizeDelta.y);
+        }
+
+        void RefreshPrice(BattleState state)
+        {
+            if (priceText == null || state == null)
+                return;
+            priceText.text = state.CurrentPrice.ToString();
+            bool showRise = state.StageMarkupPercent > 0.001f;
+            priceRise.gameObject.SetActive(showRise);
+            float nameWidth = MeasureText(artifactText.text, 22, FontStyle.Normal);
+            float priceWidth = MeasureText(priceText.text, 28, FontStyle.Bold);
+            float x = 48f + nameWidth + 28f;
+            var priceRect = priceText.rectTransform;
+            priceRect.anchoredPosition = new Vector2(x, -14f);
+            priceRect.sizeDelta = new Vector2(priceWidth + 8f, 40f);
+            if (!showRise)
+                return;
+            string rise = FormatStageMarkup(state.StageMarkupPercent);
+            priceRiseText.text = rise;
+            float riseWidth = Mathf.Max(72f, MeasureText(rise, 22, FontStyle.Bold) + 28f);
+            priceRise.anchoredPosition = new Vector2(x + priceWidth + 16f, -16f);
+            priceRise.sizeDelta = new Vector2(riseWidth, 36f);
+        }
+
+        static string FormatStageMarkup(float percent)
+        {
+            double rounded = Math.Round(percent, 1, MidpointRounding.AwayFromZero);
+            bool whole = Math.Abs(rounded - Math.Round(rounded, MidpointRounding.AwayFromZero)) < 0.001;
+            string number = whole
+                ? ((int)Math.Round(rounded, MidpointRounding.AwayFromZero)).ToString()
+                : rounded.ToString("0.0");
+            return rounded > 0 ? "+" + number + "%" : number + "%";
+        }
+
         void RebuildHand()
         {
+            EndCardHover();
             for (int i = handContent.childCount - 1; i >= 0; i--)
                 DestroyImmediate(handContent.GetChild(i).gameObject);
 
@@ -419,8 +522,14 @@ namespace DealGame
                 var cardGo = new GameObject("HandCard", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
                 cardGo.transform.SetParent(handContent, false);
                 var image = cardGo.GetComponent<Image>();
-                image.color = pressure ? PressurePaper : Paper;
+                image.color = pressure ? Color.black : Paper;
                 image.raycastTarget = true;
+                if (pressure)
+                {
+                    var face = PanelOf(cardGo.transform, "Face", PressurePaper);
+                    Stretch(face, 8f, 8f, 8f, 8f);
+                    face.GetComponent<Image>().raycastTarget = false;
+                }
                 var cardRect = cardGo.GetComponent<RectTransform>();
                 cardRect.sizeDelta = new Vector2(HandCardWidth, HandCardHeight);
                 var layout = cardGo.GetComponent<LayoutElement>();
@@ -461,6 +570,8 @@ namespace DealGame
             zoomIndex = index;
             zoomRoot.SetActive(true);
             RefreshZoom();
+            if (hoverCard != null)
+                PlaceZoomOver(hoverCard);
         }
 
         void RefreshZoom()
@@ -475,8 +586,15 @@ namespace DealGame
             zoomTitle.text = card != null ? card.displayName : "空牌";
             string description = card != null ? card.description : string.Empty;
             string accent = BoostInterestText(card, ref description);
-            FillTermText(zoomTermRoot, description, 480f, 24, Ink, accent, BuffBlue);
+            FillTermText(zoomTermRoot, description, 480f, 24, Ink, accent, BuffBlue, false);
             bool pressure = card != null && card.isPressureCard;
+            RefreshZoomKeywords(description, pressure);
+            if (zoomCardFrame != null)
+            {
+                var frameImage = zoomCardFrame.GetComponent<Image>();
+                if (frameImage != null)
+                    frameImage.color = pressure ? Color.black : Gold;
+            }
             if (zoomCardImage != null)
                 zoomCardImage.color = pressure ? PressurePaper : Paper;
             int playCost = engine.PlayCost(card);
@@ -495,24 +613,281 @@ namespace DealGame
                 else if (!affordable)
                     zoomHint.text = "耐心不足，暂时不能打出";
                 else
-                    zoomHint.text = "关闭后，把牌拖到上方区域打出";
+                    zoomHint.text = "把牌拖到上方区域打出";
             }
         }
 
         void CloseZoom()
         {
             zoomIndex = -1;
-            zoomRoot.SetActive(false);
+            hoverCard = null;
+            if (zoomRoot != null)
+                zoomRoot.SetActive(false);
             HideBuffTip();
+        }
+
+        public bool CardDragging => cardDragging;
+        public bool HandScrolling => handScrolling;
+
+        public void SetHandScrolling(bool scrolling)
+        {
+            handScrolling = scrolling;
+            if (scrolling)
+                EndCardHover();
+        }
+
+        public void BeginCardHover(int index, RectTransform card)
+        {
+            if (cardDragging || handScrolling || card == null || card == hoverCard)
+                return;
+            hoverCard = card;
+            ShowZoom(index);
+        }
+
+        RectTransform HandCardAt(Vector2 screen)
+        {
+            if (handContent == null)
+                return null;
+            for (int i = 0; i < handContent.childCount; i++)
+            {
+                var card = handContent.GetChild(i) as RectTransform;
+                if (ScreenContains(card, screen))
+                    return card;
+            }
+
+            return null;
+        }
+
+        public void EndCardHover()
+        {
+            if (hoverCard == null && (zoomRoot == null || !zoomRoot.activeSelf))
+                return;
+            CloseZoom();
+        }
+
+        void PlaceZoomOver(RectTransform card)
+        {
+            if (zoomCardFrame == null || card == null || zoomRoot == null)
+                return;
+            var panel = (RectTransform)zoomRoot.transform;
+            var corners = new Vector3[4];
+            card.GetWorldCorners(corners);
+            Vector3 bottom = (corners[0] + corners[3]) * 0.5f;
+            Vector2 screen = RectTransformUtility.WorldToScreenPoint(null, bottom);
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(panel, screen, null, out Vector2 local))
+                return;
+
+            const float cardWidth = 576f;
+            const float cardHeight = 716f;
+            zoomCardFrame.anchorMin = new Vector2(0.5f, 0.5f);
+            zoomCardFrame.anchorMax = new Vector2(0.5f, 0.5f);
+            zoomCardFrame.pivot = new Vector2(0.5f, 0f);
+            Rect area = panel.rect;
+            float top = local.y + cardHeight;
+            if (top > area.yMax - 12f)
+                local.y -= top - (area.yMax - 12f);
+            if (local.y < area.yMin + 12f)
+                local.y = area.yMin + 12f;
+            float half = cardWidth * 0.5f;
+            local.x = Mathf.Clamp(local.x, area.xMin + half + 12f, area.xMax - half - 12f);
+            zoomCardFrame.anchoredPosition = local;
+            zoomCardFrame.sizeDelta = new Vector2(cardWidth, cardHeight);
+            PlaceZoomKeywords(local, cardWidth, cardHeight, area);
+        }
+
+        void PlaceZoomKeywords(Vector2 cardBottom, float cardWidth, float cardHeight, Rect area)
+        {
+            if (zoomKeywordRoot == null)
+                return;
+            const float gap = 22f;
+            float keywordWidth = zoomKeywordRoot.sizeDelta.x;
+            if (keywordWidth < 10f)
+                keywordWidth = 360f;
+            float centerY = cardBottom.y + cardHeight * 0.5f;
+            float right = cardBottom.x + cardWidth * 0.5f + gap;
+            zoomKeywordRoot.anchorMin = new Vector2(0.5f, 0.5f);
+            zoomKeywordRoot.anchorMax = new Vector2(0.5f, 0.5f);
+            if (right + keywordWidth > area.xMax - 12f)
+            {
+                zoomKeywordRoot.pivot = new Vector2(1f, 0.5f);
+                zoomKeywordRoot.anchoredPosition = new Vector2(cardBottom.x - cardWidth * 0.5f - gap, centerY);
+            }
+            else
+            {
+                zoomKeywordRoot.pivot = new Vector2(0f, 0.5f);
+                zoomKeywordRoot.anchoredPosition = new Vector2(right, centerY);
+            }
+        }
+
+        void RefreshZoomKeywords(string description, bool pressure)
+        {
+            if (zoomKeywordRoot == null)
+                return;
+            for (int i = zoomKeywordRoot.childCount - 1; i >= 0; i--)
+                DestroyImmediate(zoomKeywordRoot.GetChild(i).gameObject);
+
+            var found = KeywordsIn(description);
+            if (found.Count == 0 && !pressure)
+            {
+                zoomKeywordRoot.gameObject.SetActive(false);
+                return;
+            }
+
+            zoomKeywordRoot.gameObject.SetActive(true);
+            const float blockWidth = 360f;
+            float y = 0f;
+            if (pressure)
+            {
+                y = AddKeywordCard(zoomKeywordRoot, "压力卡牌",
+                    "因压力而抽取的卡牌，会占用议价卡牌的卡位且无法打出。", y, blockWidth);
+            }
+
+            for (int i = 0; i < found.Count; i++)
+            {
+                BuffDefinition buff = found[i];
+                string title = string.IsNullOrEmpty(buff.displayName) ? "未命名效果" : buff.displayName;
+                string body = string.IsNullOrEmpty(buff.description) ? "还没有写说明。" : buff.description;
+                y = AddKeywordCard(zoomKeywordRoot, title, body, y, blockWidth);
+            }
+
+            zoomKeywordRoot.sizeDelta = new Vector2(blockWidth, Mathf.Max(0f, y - 12f));
+        }
+
+        float AddKeywordCard(RectTransform parent, string title, string body, float y, float blockWidth)
+        {
+            const float textWidth = 320f;
+            float bodyHeight = WrappedHeight(body, 20, textWidth);
+            float blockHeight = 52f + bodyHeight + 18f;
+            var frame = PanelOf(parent, title, Gold);
+            frame.anchorMin = new Vector2(0f, 1f);
+            frame.anchorMax = new Vector2(0f, 1f);
+            frame.pivot = new Vector2(0f, 1f);
+            frame.anchoredPosition = new Vector2(0f, -y);
+            frame.sizeDelta = new Vector2(blockWidth, blockHeight);
+            var paper = PanelOf(frame, "Paper", Paper);
+            Stretch(paper, 3f, 3f, 3f, 3f);
+            var titleLabel = Label(paper, 22, Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
+            titleLabel.text = title;
+            Place(titleLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -12f), new Vector2(textWidth, 34f));
+            var bodyLabel = Label(paper, 20, Ink, TextAnchor.UpperLeft, FontStyle.Normal);
+            bodyLabel.text = body;
+            bodyLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+            bodyLabel.verticalOverflow = VerticalWrapMode.Overflow;
+            Place(bodyLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -52f), new Vector2(textWidth, bodyHeight));
+            return y + blockHeight + 12f;
+        }
+
+        List<BuffDefinition> KeywordsIn(string description)
+        {
+            var found = new List<BuffDefinition>();
+            if (string.IsNullOrEmpty(description))
+                return found;
+            var buffs = CollectBuffs();
+            int index = 0;
+            while (index < description.Length)
+            {
+                BuffDefinition buff = MatchBuffAt(description, index, buffs);
+                if (buff == null)
+                {
+                    index++;
+                    continue;
+                }
+
+                if (!found.Contains(buff))
+                    found.Add(buff);
+                index += string.IsNullOrEmpty(buff.displayName) ? 1 : buff.displayName.Length;
+            }
+
+            return found;
+        }
+
+        float WrappedHeight(string value, int size, float width)
+        {
+            float lineHeight = size + 8f;
+            if (string.IsNullOrEmpty(value))
+                return lineHeight;
+            int lines = 1;
+            float x = 0f;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char character = value[i];
+                if (character == '\n' || character == '\r')
+                {
+                    lines++;
+                    x = 0f;
+                    if (character == '\r' && i + 1 < value.Length && value[i + 1] == '\n')
+                        i++;
+                    continue;
+                }
+
+                float charWidth = MeasureText(character.ToString(), size, FontStyle.Normal);
+                if (x > 0f && x + charWidth > width)
+                {
+                    lines++;
+                    x = charWidth;
+                    continue;
+                }
+
+                x += charWidth;
+            }
+
+            return lines * lineHeight;
         }
 
         public void ShowBuffTip(BuffDefinition buff, RectTransform source)
         {
-            if (buff == null || buffTipRoot == null || source == null || uiRoot == null)
+            if (buff == null)
+                return;
+            string title = string.IsNullOrEmpty(buff.displayName) ? "未命名效果" : buff.displayName;
+            string body = string.IsNullOrEmpty(buff.description) ? "还没有写说明。" : buff.description;
+            ShowNote(title, body, source);
+        }
+
+        void RefreshPlayerStats()
+        {
+            if (patienceText == null || engine == null)
+                return;
+            var state = engine.State;
+            patienceText.text = "剩余耐心 " + state.Patience;
+            pressureText.text = "压力 " + state.Pressure;
+            float patienceWidth = Mathf.Max(48f, MeasureText(patienceText.text, 26, FontStyle.Bold) + 36f);
+            patienceHit.sizeDelta = new Vector2(patienceWidth, patienceHit.sizeDelta.y);
+            float gap = 28f;
+            float cursor = patienceHit.anchoredPosition.x + patienceWidth + gap;
+            bool showShield = state.PlayerShield > 0;
+            shieldHit.gameObject.SetActive(showShield);
+            if (showShield)
+            {
+                shieldText.text = "护盾 " + state.PlayerShield;
+                float shieldWidth = Mathf.Max(48f, MeasureText(shieldText.text, 26, FontStyle.Bold) + 36f);
+                shieldHit.sizeDelta = new Vector2(shieldWidth, shieldHit.sizeDelta.y);
+                shieldHit.anchoredPosition = new Vector2(cursor, shieldHit.anchoredPosition.y);
+                cursor += shieldWidth + gap;
+            }
+
+            float pressureWidth = Mathf.Max(48f, MeasureText(pressureText.text, 26, FontStyle.Bold) + 36f);
+            pressureHit.sizeDelta = new Vector2(pressureWidth, pressureHit.sizeDelta.y);
+            pressureHit.anchoredPosition = new Vector2(cursor, pressureHit.anchoredPosition.y);
+        }
+
+        void BindNote(RectTransform target, string title, string body)
+        {
+            if (target == null)
+                return;
+            var hover = target.gameObject.AddComponent<NoteHover>();
+            hover.Bind(this, title, body);
+            var image = target.GetComponent<Image>();
+            if (image != null)
+                image.raycastTarget = true;
+        }
+
+        public void ShowNote(string title, string body, RectTransform source)
+        {
+            if (buffTipRoot == null || source == null || uiRoot == null)
                 return;
 
-            buffTipTitle.text = string.IsNullOrEmpty(buff.displayName) ? "未命名效果" : buff.displayName;
-            buffTipBody.text = string.IsNullOrEmpty(buff.description) ? "还没有写说明。" : buff.description;
+            buffTipTitle.text = string.IsNullOrEmpty(title) ? "说明" : title;
+            buffTipBody.text = string.IsNullOrEmpty(body) ? "还没有写说明。" : body;
             buffTipRect.anchorMin = new Vector2(0.5f, 0.5f);
             buffTipRect.anchorMax = new Vector2(0.5f, 0.5f);
             buffTipRect.pivot = new Vector2(0.5f, 0f);
@@ -602,8 +977,15 @@ namespace DealGame
 
         public void BeginCardDrag(int index)
         {
+            cardDragging = true;
+            EndCardHover();
             dragBlockReason = PlayBlockReason(index);
             UpdatePlayZone(true, false);
+        }
+
+        public void EndCardDrag()
+        {
+            cardDragging = false;
         }
 
         public void SetPlayZoneHot(bool hot)
@@ -664,10 +1046,7 @@ namespace DealGame
 
         public void CancelBlockedPlay(GameObject card, Transform home, int sibling)
         {
-            string reason = dragBlockReason;
             ReturnCardToHand(card, home, sibling);
-            if (!string.IsNullOrEmpty(reason))
-                SetLog(reason);
         }
 
         public void CompleteCardPlay(int index, GameObject dragged)
@@ -682,7 +1061,7 @@ namespace DealGame
             CloseZoom();
             ClosePile();
             if (engine != null && index >= 0 && index < engine.State.Hand.Count)
-                SetLog(engine.PlayCard(index));
+                engine.PlayCard(index);
             if (engine != null && battleRoot != null && battleRoot.activeSelf)
                 RefreshBattle();
         }
@@ -785,53 +1164,6 @@ namespace DealGame
             pileRoot.SetActive(false);
         }
 
-        void ShowGlossary()
-        {
-            HideBuffTip();
-            CloseZoom();
-            ClosePile();
-            glossaryRoot.SetActive(true);
-            RebuildGlossary();
-        }
-
-        void CloseGlossary()
-        {
-            glossaryRoot.SetActive(false);
-        }
-
-        void RebuildGlossary()
-        {
-            for (int i = glossaryContent.childCount - 1; i >= 0; i--)
-                DestroyImmediate(glossaryContent.GetChild(i).gameObject);
-
-            var buffs = CollectBuffs();
-            for (int i = 0; i < buffs.Count; i++)
-            {
-                BuffDefinition buff = buffs[i];
-                var row = PanelOf(glossaryContent, buff.displayName, new Color(0.16f, 0.12f, 0.09f, 1f));
-                var element = row.gameObject.AddComponent<LayoutElement>();
-                element.preferredHeight = 108f;
-                element.minHeight = 108f;
-                var name = Label(row, 26, Gold, TextAnchor.UpperLeft, FontStyle.Bold);
-                name.text = string.IsNullOrEmpty(buff.displayName) ? "未命名效果" : buff.displayName;
-                Place(name.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -10f), new Vector2(760f, 36f));
-                var body = Label(row, 22, Paper, TextAnchor.UpperLeft, FontStyle.Normal);
-                body.text = string.IsNullOrEmpty(buff.description) ? "还没有写说明。" : buff.description;
-                Place(body.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -48f), new Vector2(760f, 52f));
-            }
-
-            if (buffs.Count == 0)
-            {
-                var empty = Label(glossaryContent, 24, Muted, TextAnchor.UpperLeft, FontStyle.Normal);
-                empty.text = "还没有可查看的效果。";
-                var element = empty.gameObject.AddComponent<LayoutElement>();
-                element.preferredHeight = 48f;
-                element.minHeight = 48f;
-            }
-
-            LayoutRebuilder.ForceRebuildLayoutImmediate(glossaryContent);
-        }
-
         void RebuildStatusRow(RectTransform row, BuffTarget target)
         {
             if (row == null)
@@ -849,7 +1181,7 @@ namespace DealGame
                 if (buff.Target != target || buff.Definition == null)
                     continue;
                 string life = buff.Permanent ? "永久" : buff.Remaining + "回合";
-                AddStatusChip(row, buff.Definition, "×" + buff.Stacks + " " + life);
+                AddStatusChip(row, buff.Definition, " " + life);
             }
 
             LayoutRebuilder.ForceRebuildLayoutImmediate(row);
@@ -952,7 +1284,7 @@ namespace DealGame
                 Mathf.RoundToInt(color.b * 255f));
         }
 
-        void FillTermText(RectTransform host, string description, float maxWidth, int size, Color color, string accent = null, Color accentColor = default)
+        void FillTermText(RectTransform host, string description, float maxWidth, int size, Color color, string accent = null, Color accentColor = default, bool hoverLinks = true, bool customerKeywords = false)
         {
             if (host == null)
                 return;
@@ -1018,14 +1350,21 @@ namespace DealGame
                 }
 
                 BuffDefinition buff = MatchBuffAt(description, index, buffs);
-                if (buff != null)
+                string noteTitle = null;
+                string noteBody = null;
+                string term = null;
+                if (customerKeywords && (buff == null || buff == shieldKeyword) && TryCustomerKeyword(description, index, out term, out noteTitle, out noteBody))
+                    buff = null;
+                if (buff != null || term != null)
                 {
                     FlushRun();
-                    string term = buff.displayName;
+                    if (term == null)
+                        term = buff.displayName;
                     float width = MeasureText(term, size, style);
                     if (x > 0f && x + width > maxWidth)
                         NewLine();
-                    PlaceTermRun(host, term, buff, x, y, width, lineHeight, size, BuffBlue, style);
+                    Color linkColor = customerKeywords ? BuffBlueOnDark : BuffBlue;
+                    PlaceTermRun(host, term, buff, x, y, width, lineHeight, size, linkColor, style, hoverLinks, noteTitle, noteBody);
                     x += width;
                     index += term.Length;
                     continue;
@@ -1050,10 +1389,37 @@ namespace DealGame
             FlushRun();
         }
 
-        void PlaceTermRun(RectTransform host, string value, BuffDefinition buff, float x, float y, float width, float lineHeight, int size, Color color, FontStyle style)
+        static bool TryCustomerKeyword(string text, int index, out string term, out string title, out string body)
         {
-            bool link = buff != null;
-            var go = new GameObject(link ? buff.displayName : "Text", typeof(RectTransform));
+            term = null;
+            title = null;
+            body = null;
+            if (text == null || index < 0)
+                return false;
+            if (index + 2 <= text.Length && string.Compare(text, index, "护盾", 0, 2, StringComparison.Ordinal) == 0)
+            {
+                term = "护盾";
+                title = "护盾";
+                body = CustomerShieldNoteBody;
+                return true;
+            }
+
+            if (index + 2 <= text.Length && string.Compare(text, index, "压力", 0, 2, StringComparison.Ordinal) == 0)
+            {
+                term = "压力";
+                title = "精神压力";
+                body = PressureNoteBody;
+                return true;
+            }
+
+            return false;
+        }
+
+        void PlaceTermRun(RectTransform host, string value, BuffDefinition buff, float x, float y, float width, float lineHeight, int size, Color color, FontStyle style, bool hoverLinks = true, string noteTitle = null, string noteBody = null)
+        {
+            bool link = hoverLinks && (buff != null || !string.IsNullOrEmpty(noteTitle));
+            string linkName = buff != null ? buff.displayName : noteTitle;
+            var go = new GameObject(link ? linkName : "Text", typeof(RectTransform));
             if (link)
             {
                 var hit = go.AddComponent<Image>();
@@ -1075,9 +1441,15 @@ namespace DealGame
             Stretch(label.rectTransform, 0f, 0f, 0f, 0f);
             if (!link)
                 return;
+            if (buff != null)
+            {
+                var hover = go.AddComponent<BuffTermHover>();
+                hover.Bind(this, buff);
+                return;
+            }
 
-            var hover = go.AddComponent<BuffTermHover>();
-            hover.Bind(this, buff);
+            var note = go.AddComponent<NoteHover>();
+            note.Bind(this, noteTitle, noteBody);
         }
 
         static BuffDefinition MatchBuffAt(string text, int index, List<BuffDefinition> buffs)
@@ -1128,6 +1500,7 @@ namespace DealGame
         List<BuffDefinition> CollectBuffs()
         {
             var list = new List<BuffDefinition>();
+            AddBuff(list, shieldKeyword);
             if (setup == null)
                 return list;
             AddBuffs(list, setup.buffGlossary);
@@ -1202,7 +1575,7 @@ namespace DealGame
                 return;
             CloseZoom();
             ClosePile();
-            SetLog(engine.EndTurn());
+            engine.EndTurn();
             RefreshBattle();
         }
 
@@ -1212,7 +1585,7 @@ namespace DealGame
                 return;
             CloseZoom();
             ClosePile();
-            SetLog(engine.EndDeal());
+            engine.EndDeal();
             RefreshBattle();
         }
 
@@ -1220,15 +1593,9 @@ namespace DealGame
         {
             var state = engine.State;
             resultTitle.text = state.EndReason;
-            resultBody.text = "成本价  " + state.CostPrice
-                + "\n标价  " + state.ListPrice;
+            resultBody.text = "成交价格  " + state.CurrentPrice;
             resultDelta.text = string.Empty;
             resultRoot.SetActive(true);
-        }
-
-        void SetLog(string message)
-        {
-            logText.text = message ?? string.Empty;
         }
 
         void Build()
@@ -1262,7 +1629,6 @@ namespace DealGame
             battleRoot = BuildBattle(root);
             zoomRoot = BuildZoom(root);
             pileRoot = BuildPile(root);
-            glossaryRoot = BuildGlossary(root);
             resultRoot = BuildResult(root);
             BuildBuffTip(root);
         }
@@ -1333,27 +1699,53 @@ namespace DealGame
             Stretch(panel.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
             var host = panel.transform;
 
-            var glossaryButton = MakeButton(host, "效果说明", Panel, Paper, 22, ShowGlossary);
-            Place(glossaryButton.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -16f), new Vector2(148f, 40f));
-
             artifactText = Label(host, 22, Muted, TextAnchor.UpperLeft, FontStyle.Normal);
-            Place(artifactText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(180f, -18f), new Vector2(560f, 36f));
+            Place(artifactText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -18f), new Vector2(700f, 36f));
+            priceText = Label(host, 28, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Place(priceText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(220f, -14f), new Vector2(120f, 40f));
+            var bright = new Color(1f, 0.86f, 0.35f, 1f);
+            priceRise = PanelOf(host, "PriceRise", bright);
+            Place(priceRise, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(348f, -16f), new Vector2(88f, 36f));
+            priceRise.GetComponent<Image>().raycastTarget = false;
+            var riseInner = PanelOf(priceRise, "Inner", new Color(0.16f, 0.09f, 0.03f, 1f));
+            Stretch(riseInner, 3f, 3f, 3f, 3f);
+            riseInner.GetComponent<Image>().raycastTarget = false;
+            priceRiseText = Label(riseInner, 22, bright, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Stretch(priceRiseText.rectTransform, 4f, 4f, 0f, 0f);
+            priceRise.gameObject.SetActive(false);
             customerText = Label(host, 40, Paper, TextAnchor.UpperLeft, FontStyle.Bold);
             Place(customerText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -64f), new Vector2(700f, 52f));
-            intentText = Label(host, 28, Gold, TextAnchor.UpperLeft, FontStyle.Normal);
-            Place(intentText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -124f), new Vector2(900f, 40f));
-            customerStatsText = Label(host, 24, Paper, TextAnchor.UpperLeft, FontStyle.Normal);
-            Place(customerStatsText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -168f), new Vector2(360f, 32f));
+            var intentGo = new GameObject("Intent", typeof(RectTransform));
+            intentGo.transform.SetParent(host, false);
+            intentTerms = intentGo.GetComponent<RectTransform>();
+            Place(intentTerms, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -124f), new Vector2(900f, 40f));
+            customerShieldHit = PanelOf(host, "CustomerShield", new Color(0.16f, 0.34f, 0.52f, 1f));
+            Place(customerShieldHit, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -166f), new Vector2(140f, 36f));
+            customerShieldText = Label(customerShieldHit, 22, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Stretch(customerShieldText.rectTransform, 10f, 10f, 0f, 0f);
+            BindNote(customerShieldHit, "护盾", CustomerShieldNoteBody);
+            customerShieldHit.gameObject.SetActive(false);
             BuildInterestBar(host);
             customerBuffRow = CreateBuffRow(host);
-            Place(customerBuffRow, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -312f), new Vector2(1000f, 30f));
-
-            logText = Label(host, 22, Paper, TextAnchor.UpperLeft, FontStyle.Normal);
-            Place(logText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -348f), new Vector2(1400f, 72f));
+            Place(customerBuffRow, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -320f), new Vector2(1000f, 30f));
 
             float aboveHand = HandBottom + HandCardHeight + 16f;
-            playerStatsText = Label(host, 26, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Place(playerStatsText.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(190f, aboveHand + 44f), new Vector2(760f, 48f));
+            patienceHit = PanelOf(host, "Patience", new Color(0.45f, 0.24f, 0.16f, 1f));
+            Place(patienceHit, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(190f, aboveHand + 44f), new Vector2(180f, 48f));
+            patienceText = Label(patienceHit, 26, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Stretch(patienceText.rectTransform, 12f, 12f, 0f, 0f);
+            BindNote(patienceHit, "耐心", "如果耐心降至 0，顾客将不购买文玩并离开。");
+            shieldHit = PanelOf(host, "Shield", new Color(0.16f, 0.34f, 0.52f, 1f));
+            Place(shieldHit, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(390f, aboveHand + 44f), new Vector2(160f, 48f));
+            shieldText = Label(shieldHit, 26, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Stretch(shieldText.rectTransform, 12f, 12f, 0f, 0f);
+            BindNote(shieldHit, "护盾", ShieldKeywordBody);
+            shieldHit.gameObject.SetActive(false);
+            pressureHit = PanelOf(host, "Pressure", new Color(0.36f, 0.22f, 0.40f, 1f));
+            Place(pressureHit, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(580f, aboveHand + 44f), new Vector2(160f, 48f));
+            pressureText = Label(pressureHit, 26, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Stretch(pressureText.rectTransform, 12f, 12f, 0f, 0f);
+            BindNote(pressureHit, "精神压力", PressureNoteBody);
             playerBuffRow = CreateBuffRow(host);
             Place(playerBuffRow, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(190f, aboveHand), new Vector2(760f, 32f));
 
@@ -1366,10 +1758,12 @@ namespace DealGame
             var deckButton = MakeButton(host, "牌库", Panel, Paper, 24, () => OpenPile(false));
             Place(deckButton.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(28f, 28f), new Vector2(140f, 160f));
             deckCountText = deckButton.GetComponentInChildren<Text>();
+            BindNote(deckButton.GetComponent<RectTransform>(), "牌库", "你牌库中的剩余卡牌。");
 
             var discardButton = MakeButton(host, "弃牌", Panel, Paper, 24, () => OpenPile(true));
             Place(discardButton.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 28f), new Vector2(140f, 160f));
             discardCountText = discardButton.GetComponentInChildren<Text>();
+            BindNote(discardButton.GetComponent<RectTransform>(), "弃牌", "已经废弃的卡牌。牌库中无牌时，弃牌会重新进入牌库。");
 
             var scroll = CreateHorizontalScroll(host, out handContent, out handViewport);
             handScroll = scroll.GetComponent<ScrollRect>();
@@ -1396,12 +1790,15 @@ namespace DealGame
 
         GameObject BuildZoom(RectTransform root)
         {
-            var panel = new GameObject("Zoom", typeof(RectTransform));
+            var panel = new GameObject("Zoom", typeof(RectTransform), typeof(CanvasGroup));
             panel.transform.SetParent(root, false);
             Stretch(panel.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
-            var dim = MakeButton(panel.transform, string.Empty, new Color(0f, 0f, 0f, 0.55f), Paper, 1, CloseZoom);
-            Stretch(dim.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
-            dim.GetComponentInChildren<Text>().text = string.Empty;
+            var group = panel.GetComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            var dim = PanelOf(panel.transform, "Dim", new Color(0f, 0f, 0f, 0.55f));
+            Stretch(dim, 0f, 0f, 0f, 0f);
+            dim.GetComponent<Image>().raycastTarget = false;
 
             var frame = PanelOf(panel.transform, "Frame", Gold);
             zoomCardFrame = frame;
@@ -1414,13 +1811,20 @@ namespace DealGame
             zoomTermRoot = new GameObject("Body", typeof(RectTransform)).GetComponent<RectTransform>();
             zoomTermRoot.SetParent(card, false);
             Place(zoomTermRoot, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(480f, 340f));
+
+            zoomKeywordRoot = new GameObject("Keywords", typeof(RectTransform)).GetComponent<RectTransform>();
+            zoomKeywordRoot.SetParent(panel.transform, false);
+            zoomKeywordRoot.anchorMin = new Vector2(0.5f, 0.5f);
+            zoomKeywordRoot.anchorMax = new Vector2(0.5f, 0.5f);
+            zoomKeywordRoot.pivot = new Vector2(0f, 0.5f);
+            zoomKeywordRoot.anchoredPosition = new Vector2(576f * 0.5f + 22f, 0f);
+            zoomKeywordRoot.sizeDelta = new Vector2(360f, 0f);
+            zoomKeywordRoot.gameObject.SetActive(false);
             zoomCost = Label(card, 26, Cinnabar, TextAnchor.MiddleCenter, FontStyle.Bold);
             Place(zoomCost.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 156f), new Vector2(480f, 36f));
             zoomHint = Label(card, 22, new Color(0.38f, 0.28f, 0.20f, 1f), TextAnchor.MiddleCenter, FontStyle.Normal);
-            zoomHint.text = "关闭后，把牌拖到上方区域打出";
-            Place(zoomHint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 108f), new Vector2(480f, 32f));
-            var close = MakeButton(card, "关闭", Panel, Paper, 28, CloseZoom);
-            Place(close.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(220f, 64f));
+            zoomHint.text = "把牌拖到上方区域打出";
+            Place(zoomHint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(480f, 32f));
             panel.SetActive(false);
             return panel;
         }
@@ -1455,33 +1859,6 @@ namespace DealGame
             detailRect.anchorMax = new Vector2(1f, 1f);
             detailRect.offsetMin = new Vector2(470f, 28f);
             detailRect.offsetMax = new Vector2(-28f, -84f);
-            panel.SetActive(false);
-            return panel;
-        }
-
-        GameObject BuildGlossary(RectTransform root)
-        {
-            var panel = new GameObject("Glossary", typeof(RectTransform));
-            panel.transform.SetParent(root, false);
-            Stretch(panel.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
-            var dim = MakeButton(panel.transform, string.Empty, new Color(0f, 0f, 0f, 0.55f), Paper, 1, CloseGlossary);
-            Stretch(dim.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
-            dim.GetComponentInChildren<Text>().text = string.Empty;
-
-            var window = PanelOf(panel.transform, "Window", Panel);
-            Place(window, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860f, 640f));
-            var title = Label(window, 32, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            title.text = "效果说明";
-            Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -16f), new Vector2(400f, 48f));
-            var close = MakeButton(window, "关闭", Cinnabar, Paper, 24, CloseGlossary);
-            Place(close.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -18f), new Vector2(140f, 48f));
-
-            var scroll = CreateVerticalScroll(window, out glossaryContent);
-            var scrollRect = scroll.GetComponent<RectTransform>();
-            scrollRect.anchorMin = Vector2.zero;
-            scrollRect.anchorMax = Vector2.one;
-            scrollRect.offsetMin = new Vector2(24f, 24f);
-            scrollRect.offsetMax = new Vector2(-24f, -80f);
             panel.SetActive(false);
             return panel;
         }

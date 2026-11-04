@@ -9,7 +9,7 @@ namespace DealGame
         [TextArea(2, 4)] public string description;
         public BuffTarget defaultTarget = BuffTarget.Player;
         public BuffStackMode stackMode = BuffStackMode.Intensity;
-        [Tooltip("还能赶上几次「回合开始」。当前回合里尚未发生的时机也会生效。0 表示永久。")]
+        [Tooltip("从当前回合开始算。玩家结束回合时减 1，这一回合仍算在内。本回合结束时才挂上的效果，从下一回合开始算。0 表示永久。")]
         public int defaultDuration = 1;
         public BuffTrigger trigger = BuffTrigger.TurnStart;
         public EffectDefinition tickEffect;

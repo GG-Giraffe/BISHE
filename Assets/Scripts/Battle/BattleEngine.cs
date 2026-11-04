@@ -12,6 +12,8 @@ namespace DealGame
         int sequence;
         int cardsPlayedThisTurn;
         int pendingInterestTimes = 1;
+        double priceCutFactor = 1;
+        int flatCut;
         int interestTimesThisCard = 1;
         bool resolvingCard;
         bool checkingStages;
@@ -99,6 +101,10 @@ namespace DealGame
             }
 
             SetLivePrice(psychePrice);
+            State.QuotedPrice = State.CurrentPrice;
+            State.StageMarkupPercent = 0;
+            priceCutFactor = 1;
+            flatCut = 0;
             cardsPlayedThisTurn = 0;
             pendingInterestTimes = 1;
             interestTimesThisCard = 1;
@@ -188,7 +194,9 @@ namespace DealGame
             if (State.DealEnded)
                 return Done("交易已结束");
 
+            var lasting = new List<ActiveBuff>(State.Buffs);
             Fire(BuffTrigger.TurnEnd, BuffTarget.Player);
+            TickDurations(lasting);
             ResolvePressureCards();
             DiscardRemainingHand();
 
@@ -251,6 +259,8 @@ namespace DealGame
             {
                 view.NextStage = stages[next].stageName ?? string.Empty;
                 view.Cap = LiveStageRequirement(stages[next]);
+                view.HasStageMarkup = true;
+                view.StageMarkup = stages[next].priceIncreasePercent;
             }
             else if (current >= 0)
             {
@@ -311,7 +321,7 @@ namespace DealGame
                 if (buff.Target != target || buff.Definition == null)
                     continue;
                 string life = buff.Permanent ? "永久" : buff.Remaining + "回合";
-                parts.Add(buff.Definition.displayName + "×" + buff.Stacks + " " + life);
+                parts.Add(buff.Definition.displayName + " " + life);
             }
 
             return parts.Count == 0 ? string.Empty : string.Join("  ", parts);
@@ -321,7 +331,6 @@ namespace DealGame
         {
             State.PlayerShield = 0;
             cardsPlayedThisTurn = 0;
-            TickDurations();
             Fire(BuffTrigger.TurnStart, BuffTarget.Player);
             int count = State.PlayerTurnIndex <= 1
                 ? setup.rules.firstTurnDrawCount
@@ -365,19 +374,13 @@ namespace DealGame
                     break;
                 case IntentType.ReducePrice:
                     if (intent.priceMode == PriceChangeMode.Percent)
-                    {
-                        SetLivePrice(PriceMath.ApplyDelta(State.CurrentPrice, -intent.value));
-                        log.Add("降价 " + intent.value + "%");
-                    }
+                        CutPricePercent(intent.value);
                     else
-                    {
-                        int cut = intent.value < 0 ? 0 : intent.value;
-                        SetLivePrice(State.CurrentPrice - cut);
-                        log.Add("降价 " + cut);
-                    }
+                        CutPriceFlat(intent.value);
                     break;
                 case IntentType.ApplyBuff:
-                    ApplyBuff(intent.buff, BuffTarget.Player, intent.stacks, intent.duration);
+                    BuffTarget buffTarget = intent.buff != null ? intent.buff.defaultTarget : BuffTarget.Player;
+                    ApplyBuff(intent.buff, buffTarget, intent.stacks, intent.duration);
                     break;
             }
         }
@@ -603,17 +606,44 @@ namespace DealGame
 
         void CutPrice(EffectBinding binding, int magnitude)
         {
+            if (binding != null && binding.priceMode == PriceChangeMode.Flat)
+                CutPriceFlat(magnitude);
+            else
+                CutPricePercent(magnitude);
+        }
+
+        void CutPricePercent(int magnitude)
+        {
             if (magnitude <= 0)
                 return;
-            if (binding.priceMode == PriceChangeMode.Flat)
-            {
-                SetLivePrice(State.CurrentPrice - magnitude);
-                log.Add("降价 " + magnitude);
-                return;
-            }
-
-            SetLivePrice(PriceMath.ApplyDelta(State.CurrentPrice, -magnitude));
+            priceCutFactor *= 1.0 - magnitude / 100.0;
+            if (priceCutFactor < 0)
+                priceCutFactor = 0;
+            RefreshMarkedPrice();
             log.Add("降价 " + magnitude + "%");
+        }
+
+        void CutPriceFlat(int magnitude)
+        {
+            if (magnitude <= 0)
+                return;
+            flatCut += magnitude;
+            RefreshMarkedPrice();
+            log.Add("降价 " + magnitude);
+        }
+
+        void AddStageMarkup(float percent)
+        {
+            State.StageMarkupPercent += percent;
+            RefreshMarkedPrice();
+        }
+
+        void RefreshMarkedPrice()
+        {
+            int marked = PriceMath.ApplyDelta(State.QuotedPrice, State.StageMarkupPercent);
+            double next = marked * priceCutFactor - flatCut;
+            int price = (int)Math.Round(next, MidpointRounding.AwayFromZero);
+            SetLivePrice(price);
         }
 
         void GainPatience(int amount)
@@ -808,7 +838,7 @@ namespace DealGame
                         continue;
 
                     State.StageTriggered[i] = true;
-                    SetLivePrice(PriceMath.ApplyDelta(State.CurrentPrice, stage.priceIncreasePercent));
+                    AddStageMarkup(stage.priceIncreasePercent);
                     log.Add("进入「" + stage.stageName + "」");
                     Fire(BuffTrigger.OnStageReached, null);
                     stagesDirty = true;
@@ -943,26 +973,21 @@ namespace DealGame
             ResolveBinding(binding);
         }
 
-        void TickDurations()
+        void TickDurations(List<ActiveBuff> lasting)
         {
-            for (int i = State.Buffs.Count - 1; i >= 0; i--)
+            if (lasting == null)
+                return;
+            for (int i = lasting.Count - 1; i >= 0; i--)
             {
-                ActiveBuff buff = State.Buffs[i];
-                if (buff.Permanent)
+                ActiveBuff buff = lasting[i];
+                if (!State.Buffs.Contains(buff) || buff.Permanent)
                     continue;
-                if (!buff.CountArmed)
-                {
-                    buff.CountArmed = true;
-                    continue;
-                }
-
                 buff.Remaining--;
-                if (buff.Remaining <= 0)
-                {
-                    string name = buff.Definition != null ? SafeName(buff.Definition.displayName) : "效果";
-                    log.Add(name + "消退");
-                    State.Buffs.RemoveAt(i);
-                }
+                if (buff.Remaining > 0)
+                    continue;
+                string name = buff.Definition != null ? SafeName(buff.Definition.displayName) : "效果";
+                log.Add(name + "消退");
+                State.Buffs.Remove(buff);
             }
         }
 

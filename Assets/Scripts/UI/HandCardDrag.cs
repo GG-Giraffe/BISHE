@@ -4,10 +4,8 @@ using UnityEngine.UI;
 
 namespace DealGame
 {
-    public class HandCardDrag : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+    public class HandCardDrag : MonoBehaviour, IPointerEnterHandler, IPointerDownHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
-        const float ClickSlop = 56f;
-
         DealApp app;
         ScrollRect scroll;
         int index;
@@ -27,6 +25,13 @@ namespace DealGame
             index = cardIndex;
             scroll = handScroll;
             rect = (RectTransform)transform;
+        }
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (playDragging || scrollDragging || app == null || app.CardDragging || app.HandScrolling)
+                return;
+            app.BeginCardHover(index, rect);
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -71,15 +76,6 @@ namespace DealGame
                 scroll.OnDrag(eventData);
         }
 
-        public void OnPointerUp(PointerEventData eventData)
-        {
-            if (eventData.button != PointerEventData.InputButton.Left)
-                return;
-            if (gestureChosen || playDragging || scrollDragging || app == null)
-                return;
-            app.OpenHandCard(index);
-        }
-
         public void OnEndDrag(PointerEventData eventData)
         {
             if (scrollDragging && scroll != null)
@@ -102,20 +98,23 @@ namespace DealGame
                 }
                 else
                 {
-                    float travel = Vector2.Distance(eventData.position, eventData.pressPosition);
                     app.ReturnCardToHand(gameObject, parent, sibling);
-                    if (!enteredZone && travel < ClickSlop)
-                        app.OpenHandCard(cardIndex);
                 }
             }
 
             playDragging = false;
+            if (scrollDragging && app != null)
+                app.SetHandScrolling(false);
             scrollDragging = false;
+            if (app != null)
+                app.EndCardDrag();
         }
 
         void BeginScrollDrag(PointerEventData eventData)
         {
             scrollDragging = true;
+            if (app != null)
+                app.SetHandScrolling(true);
             if (scroll != null)
                 scroll.OnBeginDrag(eventData);
         }
@@ -127,7 +126,7 @@ namespace DealGame
             homeSibling = transform.GetSiblingIndex();
             dragSize = rect.rect.size;
             if (dragSize.x < 10f || dragSize.y < 10f)
-                dragSize = new Vector2(300f, 420f);
+                dragSize = new Vector2(270f, 378f);
 
             var layout = GetComponent<LayoutElement>();
             if (layout != null)

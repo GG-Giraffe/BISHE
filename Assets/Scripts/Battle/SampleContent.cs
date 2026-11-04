@@ -26,21 +26,12 @@ namespace DealGame
             var firstPatience = Effect("首张额外耐心", EffectType.GainPatienceIfFirst);
             Track(graph, shield, interest, applyBuff, reduce, patience, nextInterest, loseShield, cutPrice, firstPatience);
 
-            var doubt = ScriptableObject.CreateInstance<BuffDefinition>();
-            doubt.name = "心疑";
-            doubt.displayName = "心疑";
-            doubt.description = "回合开始时，兴趣下降。";
-            doubt.defaultTarget = BuffTarget.Player;
-            doubt.stackMode = BuffStackMode.Intensity;
-            doubt.defaultDuration = 2;
-            doubt.trigger = BuffTrigger.TurnStart;
-            doubt.tickEffect = reduce;
-            doubt.magnitudePerStack = 2;
+            var doubt = Buff("心疑", "顾客产生的兴趣减少25%", BuffTarget.Customer, 75, 0);
             var fond = Buff("心动", "客人产生的兴趣增加25%", BuffTarget.Customer, 125, 0);
             var doubtPrice = Buff("质疑", "客人产生的兴趣减少25%", BuffTarget.Customer, 75, 0);
             var timid = Buff("心虚", "自身出牌产生的护盾值减少X（X为层数）", BuffTarget.Player, 0, 1);
             var confident = Buff("自信", "自身出牌产生的护盾值增加X（X为层数）", BuffTarget.Player, 0, 0, 1);
-            var weighing = Buff("考虑中", "客人的兴趣上限降低40%", BuffTarget.Customer, 0, 0, 0, 60);
+            var weighing = Buff("考虑中", "顾客每阶段上升需要的兴趣值下降40%", BuffTarget.Customer, 0, 0, 0, 60);
             Track(graph, doubt, fond, doubtPrice, timid, confident, weighing);
 
             var close = Card("成交", "提升8点兴趣，提前结束交易", 0, 0, true, false, true);
@@ -48,8 +39,8 @@ namespace DealGame
             close.effects.Add(Bind(interest, 8));
             var goods = Card("都是好货", "提升8点兴趣", 1, 0, false, false, true);
             goods.effects.Add(Bind(interest, 8));
-            var consider = Card("考虑考虑", "获得3层护盾", 1, 0, false, false, true);
-            consider.effects.Add(Bind(shield, 3));
+            var consider = Card("考虑考虑", "获得5点护盾", 1, 0, false, false, true);
+            consider.effects.Add(Bind(shield, 5));
             var look = Card("再看看呗", "抽一张牌", 1, 1, false, false, true);
             var think = Card("思考", "获得3层护盾，抽2张牌", 2, 2, false, false, true);
             think.effects.Add(Bind(shield, 3));
@@ -78,7 +69,7 @@ namespace DealGame
             uneasy.effects.Add(BindBuff(applyBuff, timid, BuffTarget.Player, 1, 2));
             Track(graph, close, goods, consider, look, think, boast, coax, regular, hard, fake, uneasy);
 
-            var walnut = Artifact("核桃对", "一对闷尖核桃，包浆已经养出来了。", 800);
+            var walnut = Artifact("核桃对", "一对闷尖核桃，包浆已经养出来了。", 100);
             var bracelet = Artifact("竹节手串", "老竹车的节，上手很轻。", 500);
             Track(graph, walnut, bracelet);
 
@@ -87,7 +78,8 @@ namespace DealGame
             customer.displayName = "老客";
             customer.discountMinPercent = 40;
             customer.discountMaxPercent = 70;
-            customer.intents.Add(Intent(IntentType.GainShield, 5, 3));
+            customer.intents.Add(Intent(IntentType.GainShield, 8, 2));
+            customer.intents.Add(Intent(IntentType.GainShield, 6, 2));
             customer.intents.Add(Intent(IntentType.ApplyPressure, 4, 3));
             customer.intents.Add(new IntentEntry
             {
@@ -104,9 +96,10 @@ namespace DealGame
                 stacks = 1,
                 duration = 2,
             });
-            customer.stages.Add(Stage("看上眼", 4, 8f));
-            customer.stages.Add(Stage("爱不释手", 9, 10f));
-            customer.stages.Add(Stage("非要不可", 15, 12f));
+            customer.stages.Add(Stage("看上眼", 15, 10f));
+            customer.stages.Add(Stage("爱不释手", 30, 15f));
+            customer.stages.Add(Stage("非要不可", 55, 25f));
+            customer.stages.Add(Stage("今天就拿", 85, 35f));
             Track(graph, customer);
 
             var deck = ScriptableObject.CreateInstance<DeckDefinition>();
@@ -129,7 +122,7 @@ namespace DealGame
             rules.handLimit = 0;
             rules.endTurnPatienceBase = 1;
             rules.endTurnPatienceIncrease = 1;
-            rules.pressureChancePerPoint = 0.12f;
+            rules.pressureChancePerPoint = 0.1f;
             rules.pressureChanceCap = 0.55f;
             rules.markupPercents = new List<int> { 30, 60, 100 };
             Track(graph, rules);

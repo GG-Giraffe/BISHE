@@ -51,9 +51,9 @@ namespace DealGame.EditorTools
             Eq(PartialShieldInterest(), 2, "护盾抵消后兴趣");
             Eq(PartialShieldLeft(), 5, "兴趣打不穿时护盾剩余");
             Eq(SequentialInterest(), 1, "两段兴趣依次扣护盾");
-            Eq(StagePrice(), 1210, "连跨两段价格连乘");
-            Eq(StageNotAgain(), 1210, "已触发阶段不重复涨价");
-            Eq(InterestDropKeepsPrice(), 1210, "兴趣下降不回价格");
+            Eq(StagePrice(), 120, "连跨两段涨幅相加，按开局价计算");
+            Eq(StageNotAgain(), 120, "已触发阶段不重复涨价");
+            Eq(InterestDropKeepsPrice(), 120, "兴趣下降不回价格");
             Eq(InterestDropValue(), 0, "兴趣可以被减到 0");
             Check(CannotPlayExpensive(), "费用高于耐心不能打出");
             Check(ExactPatienceSkipsCustomer(), "耐心被牌扣光后顾客不再降价");
@@ -65,7 +65,7 @@ namespace DealGame.EditorTools
             Check(PressureDoesNotConsumeDeck(), "压力牌占用抽牌名额且不消耗牌库");
             Check(PressureResolvesThenVanishes(), "压力牌在回合结束生效后消失");
             Check(HandLimitStopsDraw(), "手牌上限到了就停止抽牌");
-            Check(BuffLastsOneTurnStart(), "持续 1 回合的 Buff 能赶上一次回合开始");
+            Check(BuffLastsOneTurnStart(), "持续回合从当前回合算起，1 回合在本回合结束时消退");
             Check(FirstCardIsFree(), "本回合第一张费用为 0 的牌，第二张恢复原费用");
             Eq(BoastFirstPatience(), 7, "自慢第一张多给 1 点耐心");
             Eq(BoastLaterPatience(), 8, "自慢之后只给 1 点耐心");
@@ -122,7 +122,6 @@ namespace DealGame.EditorTools
         {
             BattleEngine engine = Engine(draw: 0, stageA: 5, stageB: 6);
             engine.Begin(0, 100);
-            engine.State.CurrentPrice = 1000;
             engine.State.Hand.Add(Instance(InterestCard(6)));
             engine.PlayCard(0);
             return engine.State.CurrentPrice;
@@ -132,7 +131,6 @@ namespace DealGame.EditorTools
         {
             BattleEngine engine = Engine(draw: 0, stageA: 5, stageB: 6);
             engine.Begin(0, 100);
-            engine.State.CurrentPrice = 1000;
             engine.State.Hand.Add(Instance(InterestCard(6)));
             engine.State.Hand.Add(Instance(InterestCard(6)));
             engine.PlayCard(0);
@@ -144,7 +142,6 @@ namespace DealGame.EditorTools
         {
             BattleEngine engine = Engine(draw: 0, stageA: 5, stageB: 6);
             engine.Begin(0, 100);
-            engine.State.CurrentPrice = 1000;
             engine.State.Hand.Add(Instance(InterestCard(6)));
             engine.State.Hand.Add(Instance(ReduceCard(20)));
             engine.PlayCard(0);
@@ -183,7 +180,6 @@ namespace DealGame.EditorTools
             BattleEngine engine = Engine(draw: 0, stageA: 5, stageB: 100);
             engine.Begin(0, 100);
             engine.State.Patience = 1;
-            engine.State.CurrentPrice = 1000;
             engine.State.CurrentIntent = new IntentEntry
             {
                 intentType = IntentType.ReducePrice,
@@ -196,7 +192,7 @@ namespace DealGame.EditorTools
             engine.State.Hand.Add(Instance(card));
             engine.PlayCard(0);
             return engine.State.DealEnded
-                && engine.State.CurrentPrice == 1100
+                && engine.State.CurrentPrice == 110
                 && engine.State.EndReason == "耐心耗尽";
         }
 
@@ -372,10 +368,7 @@ namespace DealGame.EditorTools
                 CountArmed = false,
             });
             engine.EndTurn();
-            bool first = engine.State.PlayerShield == 2 && engine.State.Buffs.Count == 1;
-            engine.EndTurn();
-            bool second = engine.State.PlayerShield == 0 && engine.State.Buffs.Count == 0;
-            return first && second;
+            return engine.State.PlayerShield == 0 && engine.State.Buffs.Count == 0;
         }
 
         static int BoastFirstPatience()

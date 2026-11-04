@@ -202,7 +202,7 @@ namespace DealGame.EditorTools
             Field("laterTurnDrawCount", "后续抽牌");
             Field("handLimit", "手牌上限（0 为无上限）");
             Title("压力");
-            Field("pressureChancePerPoint", "每点压力的抽牌概率");
+            Field("pressureChancePerPoint", "每点压力的抽牌概率", "每有 1 点压力，抽牌时抽到压力牌的几率提高这个比例。0.1 表示 10%。");
             Field("pressureChanceCap", "抽牌概率上限");
             Title("开局");
             Field("markupPercents", "可选加价百分比");
@@ -375,7 +375,7 @@ namespace DealGame.EditorTools
             Field("pressurePool", "压力牌池");
             Field("customer", "顾客");
             Field("cardChoices", "开局可选卡牌");
-            Field("buffGlossary", "效果说明", "对战左上角可以打开的持续效果列表。说明用 Buff 上的描述。");
+            Field("buffGlossary", "效果词条", "用来认出牌面和悬停说明里的持续效果。说明用 Buff 上的描述。");
         }
     }
 }

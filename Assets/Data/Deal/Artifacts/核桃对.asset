@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: "\u6838\u6843\u5BF9"
   description: "\u4E00\u5BF9\u95F7\u5C16\u6838\u6843\uFF0C\u5305\u6D46\u5DF2\u7ECF\u517B\u51FA\u6765\u4E86\u3002"
-  costPrice: 800
+  costPrice: 100

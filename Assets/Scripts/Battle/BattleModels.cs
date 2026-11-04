@@ -36,6 +36,8 @@ namespace DealGame
         public int Interest;
         public int CostPrice;
         public int ListPrice;
+        public int QuotedPrice;
+        public float StageMarkupPercent;
         public int PsychePrice;
         public int CurrentPrice;
         public int PlayerTurnIndex = 1;
@@ -57,5 +59,7 @@ namespace DealGame
         public string CurrentStage;
         public string NextStage;
         public bool Complete;
+        public bool HasStageMarkup;
+        public float StageMarkup;
     }
 }

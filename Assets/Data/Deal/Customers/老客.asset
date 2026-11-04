@@ -17,8 +17,15 @@ MonoBehaviour:
   discountMaxPercent: 120
   intents:
   - intentType: 0
-    value: 5
-    weight: 3
+    value: 8
+    weight: 2
+    priceMode: 0
+    buff: {fileID: 0}
+    stacks: 1
+    duration: 1
+  - intentType: 0
+    value: 6
+    weight: 2
     priceMode: 0
     buff: {fileID: 0}
     stacks: 1
@@ -50,7 +57,10 @@ MonoBehaviour:
     priceIncreasePercent: 10
   - stageName: "\u7231\u4E0D\u91CA\u624B"
     interestRequired: 30
-    priceIncreasePercent: 20
+    priceIncreasePercent: 15
   - stageName: "\u975E\u8981\u4E0D\u53EF"
-    interestRequired: 50
-    priceIncreasePercent: 30
+    interestRequired: 55
+    priceIncreasePercent: 25
+  - stageName: "\u4ECA\u5929\u5C31\u62FF"
+    interestRequired: 85
+    priceIncreasePercent: 35

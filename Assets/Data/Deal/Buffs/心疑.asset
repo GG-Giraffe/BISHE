@@ -13,10 +13,12 @@ MonoBehaviour:
   m_Name: "\u5FC3\u7591"
   m_EditorClassIdentifier: 
   displayName: "\u5FC3\u7591"
-  description: "\u56DE\u5408\u5F00\u59CB\u65F6\uFF0C\u5174\u8DA3\u4E0B\u964D\u3002"
-  defaultTarget: 0
+  description: "\u987E\u5BA2\u4EA7\u751F\u7684\u5174\u8DA3\u51CF\u5C1125%"
+  defaultTarget: 1
   stackMode: 0
   defaultDuration: 2
   trigger: 0
-  tickEffect: {fileID: 11400000, guid: 9b52ca5b6dbcbc443b4201da195d9f7a, type: 2}
-  magnitudePerStack: 2
+  tickEffect: {fileID: 0}
+  magnitudePerStack: 0
+  interestPercent: 75
+  shieldPenaltyPerStack: 0

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: "考虑考虑"
   m_EditorClassIdentifier: 
   displayName: "考虑考虑"
-  description: "获得3层护盾"
+  description: "获得5点护盾"
   patienceCost: 1
   drawCount: 0
   endDealEarly: 0
@@ -22,7 +22,7 @@ MonoBehaviour:
   isStarter: 1
   effects:
   - effect: {fileID: 11400000, guid: dca1748832093f648a6cb97ab18eddf6, type: 2}
-    magnitude: 3
+    magnitude: 5
     target: 0
     buff: {fileID: 0}
     stacks: 1
