@@ -12,7 +12,6 @@ namespace DealGame
         bool gestureChosen;
         bool playDragging;
         bool scrollDragging;
-        bool enteredZone;
         Transform homeParent;
         int homeSibling;
         Vector2 grabOffset;
@@ -41,7 +40,6 @@ namespace DealGame
             gestureChosen = false;
             playDragging = false;
             scrollDragging = false;
-            enteredZone = false;
             if (scroll != null)
                 scroll.StopMovement();
         }
@@ -163,8 +161,6 @@ namespace DealGame
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(layer, eventData.position, eventData.pressEventCamera, out Vector2 pointerLocal))
                 rect.anchoredPosition = pointerLocal + grabOffset;
             bool hot = app.CardInPlayZone(rect, eventData.position, eventData.pressEventCamera);
-            if (hot)
-                enteredZone = true;
             rect.localScale = Vector3.one * (hot ? 1.06f : 1.03f);
             app.SetPlayZoneHot(hot);
         }

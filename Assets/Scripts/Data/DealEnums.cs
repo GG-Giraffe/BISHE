@@ -11,6 +11,7 @@ namespace DealGame
         [UnityEngine.InspectorName("减少护盾")] ReduceShield = 6,
         [UnityEngine.InspectorName("降低价格")] ReducePrice = 7,
         [UnityEngine.InspectorName("首张额外耐心")] GainPatienceIfFirst = 8,
+        [UnityEngine.InspectorName("减少耐心")] LosePatience = 9,
     }
 
     public enum BuffTarget

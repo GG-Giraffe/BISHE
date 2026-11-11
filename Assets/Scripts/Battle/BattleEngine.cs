@@ -58,6 +58,8 @@ namespace DealGame
 
         public int NextInterestTimes => pendingInterestTimes < 1 ? 1 : pendingInterestTimes;
 
+        public bool HoldPatienceDefeat { get; set; }
+
         public static int InterestAmount(CardDefinition card)
         {
             if (card == null || card.effects == null)
@@ -182,7 +184,8 @@ namespace DealGame
             if (State.Patience <= 0)
             {
                 State.Patience = 0;
-                Finish("耐心耗尽");
+                if (!HoldPatienceDefeat)
+                    Finish("耐心耗尽");
             }
 
             return Dump();
@@ -193,22 +196,8 @@ namespace DealGame
             log.Clear();
             if (State.DealEnded)
                 return Done("交易已结束");
-
-            var lasting = new List<ActiveBuff>(State.Buffs);
-            Fire(BuffTrigger.TurnEnd, BuffTarget.Player);
-            TickDurations(lasting);
-            ResolvePressureCards();
-            DiscardRemainingHand();
-
-            int cost = EndTurnCost;
-            State.Patience -= cost;
-            log.Add("结束回合，消耗耐心 " + cost);
-            if (State.Patience <= 0)
-            {
-                State.Patience = 0;
-                Finish("耐心耗尽");
+            if (!ApplyPlayerTurnEnd())
                 return Dump();
-            }
 
             CustomerTurn();
             if (State.DealEnded)
@@ -217,6 +206,81 @@ namespace DealGame
             State.PlayerTurnIndex++;
             BeginPlayerTurn();
             return Dump();
+        }
+
+        public string ScriptClosePlayerTurn()
+        {
+            log.Clear();
+            if (State.DealEnded)
+                return Done("交易已结束");
+            ApplyPlayerTurnEnd();
+            return Dump();
+        }
+
+        public string ScriptRunCustomerTurn()
+        {
+            log.Clear();
+            if (State.DealEnded)
+                return Done("交易已结束");
+            CustomerTurn();
+            return Dump();
+        }
+
+        public string ScriptOpenPlayerTurn()
+        {
+            log.Clear();
+            if (State.DealEnded)
+                return Done("交易已结束");
+            State.PlayerTurnIndex++;
+            BeginPlayerTurn();
+            return Dump();
+        }
+
+        public void ForcePatience(int value)
+        {
+            State.Patience = value < 0 ? 0 : value;
+        }
+
+        public void ForceIntent(IntentType type, int value)
+        {
+            State.CurrentIntent = new IntentEntry();
+            State.CurrentIntent.intentType = type;
+            State.CurrentIntent.value = value < 0 ? 0 : value;
+            State.CurrentIntent.weight = 1;
+        }
+
+        public void ReplaceHand(IList<CardDefinition> cards)
+        {
+            State.Hand.Clear();
+            if (cards == null)
+                return;
+            for (int i = 0; i < cards.Count; i++)
+            {
+                if (cards[i] != null)
+                    State.Hand.Add(new CardInstance(cards[i], ++sequence));
+            }
+        }
+
+        bool ApplyPlayerTurnEnd()
+        {
+            var lasting = new List<ActiveBuff>(State.Buffs);
+            Fire(BuffTrigger.TurnEnd, BuffTarget.Player);
+            TickDurations(lasting);
+            ResolvePressureCards();
+            DiscardRemainingHand();
+
+            int cost = EndTurnCost;
+            State.Patience -= cost;
+            if (State.Patience < 0)
+                State.Patience = 0;
+            log.Add("结束回合，消耗耐心 " + cost);
+            if (State.Patience <= 0 && !HoldPatienceDefeat)
+            {
+                Finish("耐心耗尽");
+                return false;
+            }
+
+            return true;
         }
 
         public string EndDeal()
@@ -601,6 +665,9 @@ namespace DealGame
                     if (cardsPlayedThisTurn == 1)
                         GainPatience(magnitude);
                     break;
+                case EffectType.LosePatience:
+                    LosePatience(magnitude);
+                    break;
             }
         }
 
@@ -652,6 +719,21 @@ namespace DealGame
                 return;
             State.Patience += amount;
             log.Add("耐心 +" + amount);
+        }
+
+        void LosePatience(int amount)
+        {
+            if (amount <= 0)
+                return;
+            int lost = State.Patience < amount ? State.Patience : amount;
+            State.Patience -= lost;
+            if (lost > 0)
+                log.Add("耐心 -" + lost);
+            if (State.Patience <= 0 && !HoldPatienceDefeat)
+            {
+                State.Patience = 0;
+                Finish("耐心耗尽");
+            }
         }
 
         void ArmNextInterest(int times)

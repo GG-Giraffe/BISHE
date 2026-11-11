@@ -71,6 +71,8 @@ namespace DealGame
                         : "价格下降 " + magnitude + "%";
                 case EffectType.GainPatienceIfFirst:
                     return "作为回合第一张牌时，耐心 +" + magnitude;
+                case EffectType.LosePatience:
+                    return "耐心 -" + magnitude;
                 default:
                     return binding.effect.displayName;
             }
