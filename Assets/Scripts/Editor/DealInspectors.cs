@@ -263,6 +263,8 @@ namespace DealGame.EditorTools
     {
         protected override void DrawFields()
         {
+            if (GUILayout.Button("在敌人编辑器中打开"))
+                EnemyEditorWindow.Open((CustomerDefinition)target);
             Field("displayName", "名称");
             Field("discountMinPercent", "开局心理价下限（占成本价 %）");
             Field("discountMaxPercent", "开局心理价上限（占成本价 %）");

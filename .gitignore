@@ -8,8 +8,10 @@
 /[Uu]ser[Ss]ettings/
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
+/Screenshots/
 
-# IDEs
+# Local editor / IDE
+.cursor/
 .vs/
 .idea/
 *.csproj
@@ -25,6 +27,10 @@
 *.mdb
 *.opendb
 *.VC.db
+
+# Source art (copies already live under Assets)
+/主界面实装/
+/大地图实装/
 
 # OS
 .DS_Store

@@ -6,13 +6,20 @@ namespace DealGame
     public class ShopHudView : MonoBehaviour
     {
         public Text dayText;
-        public Text timeText;
         public Text moneyText;
+        public Image[] actionSlots = new Image[4];
+        public Sprite actionFull;
+        public Sprite actionEmpty;
+        public Image shopSlot;
+        public Image shelfSlot;
+        public RectTransform[] shelfSlots = new RectTransform[3];
+        public Image boatSlot;
+        public Image newsSlot;
         public Button deckButton;
-        public Button warehouseButton;
-        public Button infoButton;
-        public Button businessButton;
-        public Button exploreButton;
+        public RectTransform inventoryRoot;
         public Text inventoryCountText;
+        public Button inventoryPrevButton;
+        public Button inventoryNextButton;
+        public Button inventoryCloseButton;
     }
 }

@@ -122,6 +122,11 @@ namespace DealGame
         Text resultTitle;
         Text resultBody;
         Text resultDelta;
+        Button continueBusinessButton;
+        RectTransform resultBackButton;
+        bool saleResolved;
+        string settledName;
+        readonly List<CardDefinition> lastPlayedDeck = new List<CardDefinition>();
         RectTransform zoomCardFrame;
         RectTransform hoverCard;
         bool cardDragging;
@@ -130,7 +135,7 @@ namespace DealGame
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Launch()
         {
-            if (FindObjectOfType<DealApp>() != null || FindObjectOfType<ShopScreen>() != null)
+            if (FindObjectOfType<DealApp>() != null || FindObjectOfType<ShopScreen>() != null || FindObjectOfType<ExploreScreen>() != null)
                 return;
             var host = new GameObject("文玩交易");
             host.AddComponent<DealApp>();
@@ -155,6 +160,9 @@ namespace DealGame
                 TutorialLesson.Active.Begin(this);
                 return;
             }
+
+            if (TryStartPreparedDeck())
+                return;
 
             ShowDraft();
         }
@@ -219,6 +227,36 @@ namespace DealGame
             if (draftCards.Count == 0)
                 RebuildDraft();
             RefreshDraft();
+        }
+
+        bool TryStartPreparedDeck()
+        {
+            if (!RunState.Session)
+                return false;
+            var cards = RunState.CopyDeck();
+            if (cards.Count == 0)
+                cards = DefaultStarterDeck();
+            if (cards.Count == 0)
+                return false;
+            StartPreparedDeal(cards);
+            return true;
+        }
+
+        List<CardDefinition> DefaultStarterDeck()
+        {
+            var cards = new List<CardDefinition>();
+            var choices = setup != null ? setup.cardChoices : null;
+            if (choices == null)
+                return cards;
+            for (int i = 0; i < choices.Count; i++)
+            {
+                var card = choices[i];
+                if (card == null || card.isPressureCard || !card.isStarter)
+                    continue;
+                cards.Add(card);
+            }
+
+            return cards;
         }
 
         int CopyLimit => setup != null && setup.rules != null ? setup.rules.CopyLimit : 4;
@@ -354,12 +392,69 @@ namespace DealGame
 
             if (DraftTotal() <= 0)
                 return;
+            StartPreparedDeal(ChosenCards());
+        }
+
+        void RememberDeck(IList<CardDefinition> cards)
+        {
+            lastPlayedDeck.Clear();
+            if (cards == null)
+                return;
+            for (int i = 0; i < cards.Count; i++)
+            {
+                if (cards[i] != null && !cards[i].isPressureCard)
+                    lastPlayedDeck.Add(cards[i]);
+            }
+        }
+
+        void StartPreparedDeal(List<CardDefinition> cards)
+        {
+            HideBuffTip();
+            CloseZoom();
+            ClosePile();
+            RememberDeck(cards);
+            scriptedLesson = false;
             engine = new BattleEngine(setup, random);
-            engine.SetChosenDeck(ChosenCards());
-            engine.Begin(0, -1);
-            draftRoot.SetActive(false);
-            battleRoot.SetActive(true);
+            engine.SetChosenDeck(cards);
+            saleResolved = false;
+            settledName = string.Empty;
+            var sale = RunState.CurrentSale();
+            engine.Begin(0, sale != null ? sale.Price : -1);
+            if (draftRoot != null)
+                draftRoot.SetActive(false);
+            if (resultRoot != null)
+                resultRoot.SetActive(false);
+            if (zoomRoot != null)
+                zoomRoot.SetActive(false);
+            if (pileRoot != null)
+                pileRoot.SetActive(false);
+            if (battleRoot != null)
+                battleRoot.SetActive(true);
             RefreshBattle();
+        }
+
+        void ContinueBusiness()
+        {
+            if (!RunState.TryArmSale())
+                return;
+            var cards = lastPlayedDeck.Count > 0 ? new List<CardDefinition>(lastPlayedDeck) : RunState.CopyDeck();
+            if (cards.Count == 0)
+                cards = DefaultStarterDeck();
+            if (cards.Count == 0)
+            {
+                ShowDraft();
+                return;
+            }
+
+            StartPreparedDeal(cards);
+        }
+
+        void ReturnToShop()
+        {
+            var flow = FindObjectOfType<SceneFlow>();
+            if (flow == null)
+                flow = gameObject.AddComponent<SceneFlow>();
+            flow.OpenShop();
         }
 
         public void BeginScriptedBattle()
@@ -408,7 +503,8 @@ namespace DealGame
             var state = engine.State;
             var artifact = setup.artifact;
             var customer = setup.customer;
-            artifactText.text = artifact != null ? artifact.displayName : "文玩";
+            var sale = RunState.CurrentSale();
+            artifactText.text = sale != null ? sale.Name : (artifact != null ? artifact.displayName : "文玩");
             RefreshPrice(state);
             customerText.text = customer != null ? customer.displayName : "顾客";
             FillTermText(intentTerms, "意图：" + engine.IntentText, 900f, 28, Gold, null, default, true, true);
@@ -1216,7 +1312,8 @@ namespace DealGame
 
         void ClosePile()
         {
-            pileRoot.SetActive(false);
+            if (pileRoot != null)
+                pileRoot.SetActive(false);
         }
 
         void RebuildStatusRow(RectTransform row, BuffTarget target)
@@ -1649,9 +1746,28 @@ namespace DealGame
         void ShowResult()
         {
             var state = engine.State;
+            if (!saleResolved)
+            {
+                saleResolved = true;
+                var sold = RunState.CurrentSale();
+                settledName = sold != null ? sold.Name : string.Empty;
+                bool soldDeal = state.EndReason != "耐心耗尽";
+                if (soldDeal)
+                {
+                    RunState.Money += state.CurrentPrice;
+                    RunState.NoteIncome(state.CurrentPrice);
+                }
+                RunState.CompleteSale(soldDeal);
+            }
+
             resultTitle.text = state.EndReason;
-            resultBody.text = "成交价格  " + state.CurrentPrice;
+            resultBody.text = (string.IsNullOrEmpty(settledName) ? string.Empty : settledName + "\n") + "成交价格  " + state.CurrentPrice;
             resultDelta.text = string.Empty;
+            bool more = RunState.HasShelfItem();
+            if (continueBusinessButton != null)
+                continueBusinessButton.gameObject.SetActive(more);
+            if (resultBackButton != null)
+                resultBackButton.anchoredPosition = new Vector2(more ? 150f : 0f, 40f);
             resultRoot.SetActive(true);
         }
 
@@ -1941,8 +2057,11 @@ namespace DealGame
             Place(resultBody.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -130f), new Vector2(520f, 180f));
             resultDelta = Label(window, 26, Cinnabar, TextAnchor.MiddleCenter, FontStyle.Bold);
             Place(resultDelta.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(520f, 40f));
-            var again = MakeButton(window, "再来一局", Gold, Ink, 28, ShowDraft);
-            Place(again.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(280f, 68f));
+            continueBusinessButton = MakeButton(window, "继续经营", Gold, Ink, 26, ContinueBusiness);
+            Place(continueBusinessButton.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-150f, 40f), new Vector2(250f, 68f));
+            var backShop = MakeButton(window, "返回店铺", Cinnabar, Paper, 26, ReturnToShop);
+            resultBackButton = backShop.GetComponent<RectTransform>();
+            Place(resultBackButton, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(150f, 40f), new Vector2(250f, 68f));
             panel.SetActive(false);
             return panel;
         }
